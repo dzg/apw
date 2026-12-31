@@ -19,8 +19,17 @@ Learned
 - Apple's own reconnect after its helper dies ends in NativeSupportNotInstalled, so the host restarts Chrome instead.
 - Apple's helper has no "list everything" query: one-step search needs a local index (site, title, username only).
 
-Not proven yet
-- Pairing with a PIN plus a lookup; staying paired through sleep.
+- Lookups need the full domain: `google.com` works, `google` returns 0. Typed words must be matched against our own index.
+- About 7 s after a full wake the worker stopped answering once ("busy", up to 15 s), then recovered with the session intact.
+  The search screen must show its list from the local index and not wait for the host.
+
+Proven by hand
+- PIN pairing, confirmed against Apple's session, then a lookup.
+- Sleep: about 5 hours and 41 sleep gaps (longest 22 min) with no worker, helper or Chrome restart. Still paired, and the
+  same lookup returned the same number of logins after waking.
+
+Not tested
+- A wrong PIN. A reboot or logout always needs a new PIN (the key lives only in memory).
 
 Running it: temporary launchd job `com.zeev.apw-next`, plist and log in `~/.apw-next`, gone after logout.
 Stop it: `launchctl bootout gui/$(id -u)/com.zeev.apw-next`
