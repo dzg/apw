@@ -13,7 +13,7 @@ Newest first. This repo is a PUBLIC fork: nothing personal in here.
 - Search screen: the crash on opening is fixed and it has its own icon (three keys). The look is approved.
 - Site icons (`raycast/src/favicons.ts`): copied from the icon stores Brave keeps on disk, read-only, only for the sites in the
   list, cached in `~/.apw-next/icons` (0600). No network. Sites without one get a letter tile (`letter-icon.ts`).
-- Built the same day, NOT yet tried with real data or a real pairing:
+- Built the same day:
   - Host: `password` (helper command 5), `code` (17), `learn` (4, names only). One question at a time, replies matched to the site,
     and only the exact username is accepted; two different matching passwords is an error, never a guess. Secrets wait up to 60 s in
     case macOS asks for Touch ID.
@@ -21,7 +21,10 @@ Newest first. This repo is a PUBLIC fork: nothing personal in here.
   - No CSV export: Ze'ev rejected it ("that defeats the whole purpose") and it is removed. Instead `fill` reads the site names in
     Brave's history and icon stores (1,620 sites, 0.4 s) and asks Apple about each, names only. It stops if the session ends or after
     three failures in a row. Logins for sites Brave never saw are added by typing the full address, or by visiting the site.
-  - Next: pair, `node host/host.mjs fill 20` to see speed and whether the helper copes, then the full fill.
+  - Proven with a real pairing from the Raycast form (host running with the updater switch): the full fill asked about all 1,620
+    sites in 10 s with no failure, and the session stayed paired. 628 logins on 406 sites, 27 with a one-time code, no duplicates.
+  - Still to try: a real paste, a one-time code, This Site, whether a pasted password shows in Raycast's Clipboard History, and one
+    wrong PIN. Then a permanent install of the host.
   - This Site: the address in the front browser window, read with AppleScript (macOS asks once), plus whatever Apple matches to it.
     Matching other apps by name was discussed; Ze'ev said leave it for now.
   - Raycast caches the app icon by file name: rename the file when the picture changes.
