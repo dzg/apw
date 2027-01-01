@@ -27,7 +27,10 @@ Newest first. This repo is a PUBLIC fork: nothing personal in here.
   - Several logins on one site stay together: the last one used on top, the rest by how often used. Counts are in
     `~/.apw-next/usage.json` (0600), written by the extension on every paste or copy of a password or code.
   - Still to try: a one-time code, This Site, and one wrong PIN. Then a permanent install of the host.
-  - Asked, not decided: a delete function (remove from this list only, or open Passwords to delete there).
+  - Remove from List (Ctrl+X, with Undo and Restore Removed Logins) only hides a login here; the keys are in `~/.apw-next/removed.json`.
+    Rename (Cmd+R) gives a login a name of one's own in this list, in `names.json`; search still finds the original name.
+    Open in Passwords (Cmd+O) uses the extension's own `startPasswordsApp`, which searches for the site. Not tried yet: it needs a
+    host restart, which ends the pairing, so do it together with the wrong-PIN test. Until then it only opens the app.
   - This Site: the address in the front browser window, read with AppleScript (macOS asks once), plus whatever Apple matches to it.
     Matching other apps by name was discussed; Ze'ev said leave it for now.
   - Raycast caches the app icon by file name: rename the file when the picture changes.

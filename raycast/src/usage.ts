@@ -1,30 +1,15 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "fs";
-import { homedir } from "os";
-import { join } from "path";
 import { keyOf, Login, plain } from "./logins";
-
-const FOLDER = join(homedir(), ".apw-next");
-const FILE = join(FOLDER, "usage.json");
+import { load, save } from "./store";
 
 /** Per login: how often it was used, and when last. */
 export type Usage = Record<string, { count: number; last: number }>;
 
-export function loadUsage(): Usage {
-  try {
-    return JSON.parse(readFileSync(FILE, "utf8"));
-  } catch {
-    return {};
-  }
-}
+export const loadUsage = () => load<Usage>("usage.json", {});
 
 export function recordUse(login: Login): Usage {
   const usage = loadUsage();
   const key = keyOf(login);
-  usage[key] = { count: (usage[key]?.count ?? 0) + 1, last: Date.now() };
-  mkdirSync(FOLDER, { recursive: true, mode: 0o700 });
-  writeFileSync(`${FILE}.new`, JSON.stringify(usage), { mode: 0o600 });
-  renameSync(`${FILE}.new`, FILE);
-  return usage;
+  return save("usage.json", { ...usage, [key]: { count: (usage[key]?.count ?? 0) + 1, last: Date.now() } });
 }
 
 /** chase.com for secure01b.chase.com. Close enough for sorting; never used to decide which password to fetch. */

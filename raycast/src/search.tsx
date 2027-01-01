@@ -1,11 +1,13 @@
-import { Action, ActionPanel, Clipboard, Color, Icon, List, showHUD, showToast, Toast, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Clipboard, closeMainWindow, Color, Icon, List, open, showHUD, showToast, Toast, useNavigation } from "@raycast/api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { currentSite } from "./current-site";
 import { cachedIcons, findIcons } from "./favicons";
-import { explain, Fill, fillFromBrave, getCode, getPassword, HostStatus, hostState, learn, startHost } from "./host";
+import { explain, Fill, fillFromBrave, getCode, getPassword, HostStatus, hostState, learn, openInPasswords, startHost } from "./host";
 import { letterIcon } from "./letter-icon";
-import { keyOf, loadLogins, Login, plain, search } from "./logins";
+import { keyOf, loadLogins, Login, personal, plain, search } from "./logins";
 import { Pair } from "./pair";
+import { Rename } from "./rename";
+import { loadNames, loadRemoved, saveNames, saveRemoved } from "./store";
 import { loadUsage, recordUse, sortByUse } from "./usage";
 
 const ROWS = 200;
@@ -21,7 +23,10 @@ const NOTICE = {
 };
 
 export default function Command() {
-  const [logins, setLogins] = useState(loadLogins);
+  const [all, setLogins] = useState(loadLogins);
+  const [removed, setRemoved] = useState(loadRemoved);
+  const [names, setNames] = useState(loadNames);
+  const logins = useMemo(() => personal(all, removed, names), [all, removed, names]);
   const [usage, setUsage] = useState(loadUsage);
   const [text, setText] = useState("");
   const [status, setStatus] = useState<HostStatus>();
@@ -98,9 +103,34 @@ export default function Command() {
     }
     await refresh();
   };
-  const fillAction = <Action title="Add Logins for Sites in Brave" icon={Icon.Download} onAction={startFill} />;
+  const restore = async (key?: string) => {
+    setRemoved(saveRemoved(key ? loadRemoved().filter((k) => k !== key) : []));
+    await showToast({ style: Toast.Style.Success, title: key ? "Login is back in the list" : "Removed logins are back" });
+  };
+  const remove = async (login: Login) => {
+    const key = keyOf(login);
+    setRemoved(saveRemoved([...loadRemoved(), key]));
+    await showToast({
+      style: Toast.Style.Success,
+      title: "Removed from this list",
+      message: "Still in Apple Passwords",
+      primaryAction: { title: "Undo", onAction: () => restore(key) },
+    });
+  };
+  const rename = (login: Login, name: string) => {
+    const { [keyOf(login)]: _, ...others } = loadNames();
+    setNames(saveNames(name && name !== login.title ? { ...others, [keyOf(login)]: name } : others));
+  };
+  const fillAction = (
+    <ActionPanel.Section>
+      <Action title="Add Logins for Sites in Brave" icon={Icon.Download} onAction={startFill} />
+      {removed.length > 0 && (
+        <Action title={`Restore Removed Logins (${removed.length})`} icon={Icon.Undo} onAction={() => restore()} />
+      )}
+    </ActionPanel.Section>
+  );
   const row = (l: Login) => (
-    <Row key={keyOf(l)} login={l} icon={icons[plain(l.site)]} onPaired={refresh} onUsed={() => setUsage(recordUse(l))} fillAction={fillAction} />
+    <Row key={keyOf(l)} login={l} icon={icons[plain(l.site)]} onPaired={refresh} onUsed={() => setUsage(recordUse(l))} onRemove={() => remove(l)} onRename={(name) => rename(l, name)} fillAction={fillAction} />
   );
   const notice = status && status !== "ready" ? status : undefined;
 
@@ -180,11 +210,12 @@ function Notice({ status, onChange, fillAction }: NoticeProps) {
   );
 }
 
-type RowProps = { login: Login; icon?: string; onPaired: () => void; onUsed: () => void; fillAction: ActionPanel.Props["children"] };
+type RowProps = { login: Login; icon?: string; onPaired: () => void; onUsed: () => void; onRemove: () => void; onRename: (name: string) => void; fillAction: ActionPanel.Props["children"] };
 
-function Row({ login, icon, onPaired, onUsed, fillAction }: RowProps) {
+function Row({ login, icon, onPaired, onUsed, onRemove, onRename, fillAction }: RowProps) {
   const { push } = useNavigation();
-  const name = login.username ? `${login.title} (${login.username})` : login.title;
+  const title = login.name ?? login.title;
+  const name = login.username ? `${title} (${login.username})` : title;
 
   async function run(what: string, action: () => Promise<string>) {
     const toast = await showToast({ style: Toast.Style.Animated, title: `Getting the ${what}…` });
@@ -202,12 +233,17 @@ function Row({ login, icon, onPaired, onUsed, fillAction }: RowProps) {
     }
   }
   const concealed = { concealed: true };
+  const openPasswords = async () => {
+    // Without the host, at least open the app.
+    await openInPasswords(login.site).catch(() => open("/System/Applications/Passwords.app"));
+    await closeMainWindow();
+  };
 
   return (
     <List.Item
       id={keyOf(login)}
-      icon={icon ?? letterIcon(login.title)}
-      title={login.title}
+      icon={icon ?? letterIcon(title)}
+      title={title}
       subtitle={login.username}
       accessories={[...(login.code ? [{ icon: Icon.Clock, tooltip: "Has a one-time code" }] : []), { text: plain(login.site) }]}
       actions={
@@ -248,6 +284,11 @@ function Row({ login, icon, onPaired, onUsed, fillAction }: RowProps) {
               }
             />
           )}
+          <ActionPanel.Section>
+            <Action.Push title="Rename" icon={Icon.Pencil} shortcut={{ modifiers: ["cmd"], key: "r" }} target={<Rename login={login} onRename={onRename} />} />
+            <Action title="Open in Passwords" icon={Icon.AppWindow} shortcut={{ modifiers: ["cmd"], key: "o" }} onAction={openPasswords} />
+            <Action title="Remove from List" icon={Icon.MinusCircle} shortcut={{ modifiers: ["ctrl"], key: "x" }} onAction={onRemove} />
+          </ActionPanel.Section>
           {fillAction}
         </ActionPanel>
       }

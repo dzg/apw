@@ -48,6 +48,8 @@ export async function hostState(): Promise<State> {
 
 /** Adds the logins Apple has for a site to the list, and returns the keys of all it matched. */
 export const learn = async (url: string) => (await ask<{ keys: string[] }>({ cmd: "learn", url }, 40_000)).keys;
+/** Opens Apple's Passwords app, searching for this site. */
+export const openInPasswords = (url: string) => ask<{ ok: true }>({ cmd: "open", url }, 10_000);
 /** Starts asking Apple about every site Brave knows. The host carries on when Raycast closes. */
 export const fillFromBrave = () => ask<Fill>({ cmd: "fill" }, 10_000);
 export const getPassword = async (url: string, username: string) =>

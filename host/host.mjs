@@ -370,6 +370,11 @@ const commands = {
     runFill(Number.isInteger(limit) && limit > 0 ? limit : Infinity);
     return fill;
   },
+  // Opens Apple's Passwords app, searching for this site. Works unpaired too.
+  async open({ url }) {
+    await browser.eval(`startPasswordsApp(${JSON.stringify(`https://${checkSite(url)}`)})`);
+    return { ok: true };
+  },
   // The password or code of exactly this username, or an error. Never another login's.
   async password({ url, username }) {
     const found = await askApple(passwordQuery(checkSite(url), checkName(username)), SECRET_WAIT + 5000);
