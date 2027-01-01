@@ -5,7 +5,7 @@ Newest first. This repo is a PUBLIC fork: nothing personal in here.
 ## 2027-01-01: Raycast Store, go or no-go: NO-GO as a separate extension (nothing packaged, no PR, no fork)
 
 Ze'ev's words: "start an agent to publish this to raycast, do the pr, give it a good name, follow up on greptile etc. handle it!"
-Stopped at the rules check. Waiting for his choice between the options below.
+Stopped at the rules check. **Decided by Ze'ev the same day: "Skip the store".** No PR, no fork, no message to Ben Dews.
 
 - Blocker, duplicates. https://manual.raycast.com/extensions-guidelines lists under "Reasons to be rejected": "There is an extension
   on our Store providing very similar value." The store has https://www.raycast.com/bendews/apple-passwords (working, last changed
@@ -76,7 +76,7 @@ Stopped at the rules check. Waiting for his choice between the options below.
   - This Site: the address in the front browser window, read with AppleScript (macOS asks once), plus whatever Apple matches to it.
     Matching other apps by name was discussed; Ze'ev said leave it for now.
   - Raycast caches the app icon by file name: rename the file when the picture changes.
-- Before publishing, asked by Ze'ev: people without Brave. Plan: also read Chrome and other Chromium browsers (expected to be the
+- Before sharing it with others (the store is off, see above), asked by Ze'ev: people without Brave. Plan: also read Chrome and other Chromium browsers (expected to be the
   same format, not tested), with a setting to choose. Firefox needs its own reader. Safari would need Full Disk Access.
 
 ## 2026-12-31, evening: updater fix, and what Brave allows
