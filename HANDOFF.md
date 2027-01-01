@@ -18,6 +18,11 @@ Google's updater (fixed)
   work, so the normal Chrome may not be updating by itself. Not investigated. The private copy follows the normal Chrome's version.
 - Not yet checked: pairing with the new switch (needs a PIN).
 
+Search screen (`raycast/`, sample data only, waiting for an OK on the look)
+- One command, Search Passwords. Invented logins, actions only show a toast, and a dropdown previews each host state.
+- Load it with `npx ray develop` in `raycast/`. It type-checks and Raycast loads it; nobody has looked at it yet.
+- Letter icons are drawn locally: fetching site icons would tell an icon service which sites have logins.
+
 Brave as the host browser
 - Brave has Chromium's block on remote debugging of the normal profile, and Apple's extension has no external message listener.
   Left: Brave's own remote-debugging setting (the host could then control the whole browser; not tried), or an edited copy of

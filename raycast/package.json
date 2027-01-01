@@ -1,0 +1,33 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "search-passwords",
+  "title": "Search Passwords",
+  "description": "Find and paste Apple Passwords logins in one search.",
+  "icon": "icon.png",
+  "author": "zeev",
+  "categories": ["Security"],
+  "license": "GPL-3.0",
+  "private": true,
+  "platforms": ["macOS"],
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search Passwords",
+      "description": "Filter your logins as you type and paste the password.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.80.0",
+    "@raycast/utils": "^1.16.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.4.5"
+  },
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop"
+  }
+}
