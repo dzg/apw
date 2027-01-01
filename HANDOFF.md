@@ -30,8 +30,9 @@ Newest first. This repo is a PUBLIC fork: nothing personal in here.
   - Pairing is a list, not a form, so the PIN goes in the top bar and plain Enter sends it; no PIN field without a PIN waiting.
   - Proven by Ze'ev: the PIN flow, Rename and Hide.
   - Deleted logins leave the index when Apple answers for exactly their site without that username: on use, on a visit, on a fill (which
-    also asks about the index's own sites). An error never drops anything. Dry run on the real list: only 2, both really deleted.
-  - Sites with a port (11 logins) were refused by the host and could not paste; now allowed, still to check with Apple.
+    also asks about the index's own sites). An error never drops anything. Checked on the real list: 630 to 628, and the 2 that went
+    were really deleted.
+  - Sites with a port (11 logins) were refused by the host and could not paste; now allowed, and Apple answers for all 11.
   - Gaps: the list has 628 logins while the Passwords app counts
     2,081 items, of which 331 Wi-Fi and 100 passkeys.
   - Still to try: a one-time code, This Site. Then a permanent install of the host.
