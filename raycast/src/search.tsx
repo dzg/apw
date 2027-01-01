@@ -1,11 +1,11 @@
-import { Action, ActionPanel, Clipboard, closeMainWindow, Color, Icon, List, open, showHUD, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Clipboard, closeMainWindow, Color, getPreferenceValues, Icon, List, open, showHUD, showToast, Toast } from "@raycast/api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { currentSite } from "./current-site";
 import { cachedIcons, findIcons } from "./favicons";
 import { Hidden } from "./hidden";
 import { explain, Fill, fillFromBrave, getCode, getPassword, HostStatus, hostState, learn, openInPasswords, startHost } from "./host";
 import { letterIcon } from "./letter-icon";
-import { keyOf, loadLogins, Login, personal, plain, search } from "./logins";
+import { guesses, keyOf, loadLogins, Login, personal, plain, search } from "./logins";
 import { usePairing } from "./pair";
 import { Rename } from "./rename";
 import { loadHidden, loadNames, saveHidden, saveNames } from "./store";
@@ -13,6 +13,7 @@ import { loadMemory, recordUse, sortByUse } from "./usage";
 
 const ROWS = 200;
 const DOMAIN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
+const { endings = "" } = getPreferenceValues<{ endings?: string }>();
 const PAIR = { title: "Not paired with Apple Passwords", text: "Press Enter to pair with a PIN", icon: Icon.Key, color: Color.Orange };
 const NOTICE = {
   unpaired: PAIR,
@@ -80,16 +81,30 @@ export default function Command() {
 
   const found = useMemo(() => sortByUse(search(logins, text), text, memory), [logins, text, memory]);
   const typed = text.trim();
+  const asked = useRef(new Set<string>());
+  const nothing = !found.length;
   useEffect(() => {
-    if (!ready || found.length || !DOMAIN.test(typed)) return;
-    const timer = setTimeout(() => {
-      setLooking(true);
-      ask(typed)
-        .catch(() => undefined)
-        .finally(() => setLooking(false));
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [ready, found.length, typed]);
+    if (!ready) return;
+    const full = DOMAIN.test(typed);
+    // Words are looked up even when the list has matches, so that those can't hide a login it lacks.
+    const urls = (full ? (nothing ? [typed] : []) : guesses(typed, endings)).filter((url) => !asked.current.has(url));
+    if (!urls.length) return;
+    let stop = false;
+    const timer = setTimeout(async () => {
+      if (nothing) setLooking(true);
+      for (const url of urls) {
+        if (stop) break;
+        // Not remembered after an error, so the next search asks again.
+        await learn(url).then(() => asked.current.add(url), () => undefined);
+      }
+      setLogins(loadLogins());
+      setLooking(false);
+    }, 400);
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
+  }, [ready, nothing, typed]);
 
   const [here, rest] = useMemo(() => {
     const isHere = (l: Login) => {

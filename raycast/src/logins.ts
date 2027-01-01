@@ -41,3 +41,11 @@ export function search(logins: Login[], text: string): Login[] {
     .filter((l) => words.every((w) => `${l.name ?? ""} ${l.title} ${l.site} ${l.username}`.toLowerCase().includes(w)))
     .sort((a, b) => rank(a) - rank(b));
 }
+
+/** Addresses a search may mean: "bank of america" with "com org" gives bankofamerica.com and bankofamerica.org. */
+export function guesses(text: string, endings: string): string[] {
+  const word = text.toLowerCase().replace(/[^a-z0-9-]/g, "").replace(/^-+|-+$/g, "");
+  if (word.length < 2 || text.includes("@") || text.includes(".")) return [];
+  const valid = endings.toLowerCase().split(/[\s,]+/).map((e) => e.replace(/^\.+/, "")).filter((e) => /^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(e));
+  return [...new Set(valid)].map((e) => `${word}.${e}`);
+}

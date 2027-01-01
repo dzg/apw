@@ -37,6 +37,8 @@ Newest first. This repo is a PUBLIC fork: nothing personal in here.
     Wi-Fi and 100 passkeys, so many are still missing. Measured: asking the main domain finds every login on its subdomains (361 of
     361), at about 3 ms a site. So a public list of popular sites (Tranco, a million, about an hour) would find more; Ze'ev was
     offered it and chose "Only bookmarks". Browsers' saved-password files were not opened.
+  - A search word is also asked about with common endings (extension setting "Site Endings to Try", default `com edu net org gov`, as
+    Ze'ev asked; empty turns it off). Found logins join the index. Checked: 100 of 100 words from the list, 22 ms a search.
   - The running host is older than the installed copy; the copy takes over at the next start.
   - Still to try: a one-time code, This Site.
   - Hide (Ctrl+X, with Undo) only hides a login here; keys in `~/.apw-next/hidden.json`. Show Hidden Logins lists them, to bring

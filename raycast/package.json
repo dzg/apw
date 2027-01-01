@@ -5,10 +5,14 @@
   "description": "Find and paste Apple Passwords logins in one search.",
   "icon": "three-keys.png",
   "author": "zeev",
-  "categories": ["Security"],
+  "categories": [
+    "Security"
+  ],
   "license": "GPL-3.0",
   "private": true,
-  "platforms": ["macOS"],
+  "platforms": [
+    "macOS"
+  ],
   "commands": [
     {
       "name": "search",
@@ -29,5 +33,15 @@
   "scripts": {
     "build": "ray build -e dist -o dist",
     "dev": "ray develop"
-  }
+  },
+  "preferences": [
+    {
+      "name": "endings",
+      "type": "textfield",
+      "required": false,
+      "title": "Site Endings to Try",
+      "description": "When you search for a word, Apple Passwords is also asked about that word with each of these endings. Separate them with spaces. Leave empty to turn this off.",
+      "default": "com edu net org gov"
+    }
+  ]
 }
