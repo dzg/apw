@@ -23,8 +23,11 @@ Newest first. This repo is a PUBLIC fork: nothing personal in here.
     three failures in a row. Logins for sites Brave never saw are added by typing the full address, or by visiting the site.
   - Proven with a real pairing from the Raycast form (host running with the updater switch): the full fill asked about all 1,620
     sites in 10 s with no failure, and the session stayed paired. 628 logins on 406 sites, 27 with a one-time code, no duplicates.
-  - Still to try: a real paste, a one-time code, This Site, whether a pasted password shows in Raycast's Clipboard History, and one
-    wrong PIN. Then a permanent install of the host.
+  - Proven by Ze'ev: a real password pasted, and it does not show in Raycast's Clipboard History.
+  - Several logins on one site stay together: the last one used on top, the rest by how often used. Counts are in
+    `~/.apw-next/usage.json` (0600), written by the extension on every paste or copy of a password or code.
+  - Still to try: a one-time code, This Site, and one wrong PIN. Then a permanent install of the host.
+  - Asked, not decided: a delete function (remove from this list only, or open Passwords to delete there).
   - This Site: the address in the front browser window, read with AppleScript (macOS asks once), plus whatever Apple matches to it.
     Matching other apps by name was discussed; Ze'ev said leave it for now.
   - Raycast caches the app icon by file name: rename the file when the picture changes.

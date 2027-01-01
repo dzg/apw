@@ -6,6 +6,7 @@ import { explain, Fill, fillFromBrave, getCode, getPassword, HostStatus, hostSta
 import { letterIcon } from "./letter-icon";
 import { keyOf, loadLogins, Login, plain, search } from "./logins";
 import { Pair } from "./pair";
+import { loadUsage, recordUse, sortByUse } from "./usage";
 
 const ROWS = 200;
 const DOMAIN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
@@ -21,6 +22,7 @@ const NOTICE = {
 
 export default function Command() {
   const [logins, setLogins] = useState(loadLogins);
+  const [usage, setUsage] = useState(loadUsage);
   const [text, setText] = useState("");
   const [status, setStatus] = useState<HostStatus>();
   const [fill, setFill] = useState<Fill>();
@@ -57,7 +59,7 @@ export default function Command() {
     if (ready && site) ask(site).then(setAppleKeys, () => undefined);
   }, [ready, site]);
 
-  const found = useMemo(() => search(logins, text), [logins, text]);
+  const found = useMemo(() => sortByUse(search(logins, text), usage), [logins, text, usage]);
   const typed = text.trim();
   useEffect(() => {
     if (!ready || found.length || !DOMAIN.test(typed)) return;
@@ -98,7 +100,7 @@ export default function Command() {
   };
   const fillAction = <Action title="Add Logins for Sites in Brave" icon={Icon.Download} onAction={startFill} />;
   const row = (l: Login) => (
-    <Row key={keyOf(l)} login={l} icon={icons[plain(l.site)]} onPaired={refresh} fillAction={fillAction} />
+    <Row key={keyOf(l)} login={l} icon={icons[plain(l.site)]} onPaired={refresh} onUsed={() => setUsage(recordUse(l))} fillAction={fillAction} />
   );
   const notice = status && status !== "ready" ? status : undefined;
 
@@ -178,9 +180,9 @@ function Notice({ status, onChange, fillAction }: NoticeProps) {
   );
 }
 
-type RowProps = { login: Login; icon?: string; onPaired: () => void; fillAction: ActionPanel.Props["children"] };
+type RowProps = { login: Login; icon?: string; onPaired: () => void; onUsed: () => void; fillAction: ActionPanel.Props["children"] };
 
-function Row({ login, icon, onPaired, fillAction }: RowProps) {
+function Row({ login, icon, onPaired, onUsed, fillAction }: RowProps) {
   const { push } = useNavigation();
   const name = login.username ? `${login.title} (${login.username})` : login.title;
 
@@ -188,6 +190,7 @@ function Row({ login, icon, onPaired, fillAction }: RowProps) {
     const toast = await showToast({ style: Toast.Style.Animated, title: `Getting the ${what}…` });
     try {
       const done = await action();
+      onUsed();
       await toast.hide();
       await showHUD(done);
     } catch (e) {
