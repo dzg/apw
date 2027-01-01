@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
-import { explain, hostStatus, requestPin, sendPin } from "./host";
+import { explain, hostState, requestPin, sendPin } from "./host";
 
 export function Pair({ onPaired }: { onPaired: () => void }) {
   const { pop } = useNavigation();
@@ -32,7 +32,7 @@ export function Pair({ onPaired }: { onPaired: () => void }) {
     if (asked.current) return;
     asked.current = true;
     // Raycast may have closed while the PIN was on screen. Asking again would replace that PIN.
-    hostStatus().then((status) => (status === "pairing" ? setStage("waiting") : newPin()));
+    hostState().then(({ status }) => (status === "pairing" ? setStage("waiting") : newPin()));
   }, []);
 
   async function submit() {

@@ -9,7 +9,8 @@ const PLIST = join(homedir(), ".apw-next/com.zeev.apw-next.plist");
 const JOB = `gui/${userInfo().uid}/com.zeev.apw-next`;
 
 export type HostStatus = "ready" | "unpaired" | "pairing" | "busy" | "starting" | "down" | "error";
-export type Found = { username: string; sites: string[]; title?: string };
+export type Fill = { running: boolean; done: number; total: number; added: number; error?: string };
+export type State = { status: HostStatus; fill?: Fill };
 
 function ask<T>(message: Record<string, string>, timeout: number): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -36,16 +37,19 @@ function ask<T>(message: Record<string, string>, timeout: number): Promise<T> {
   });
 }
 
-export async function hostStatus(): Promise<HostStatus> {
+export async function hostState(): Promise<State> {
   try {
-    return (await ask<{ status: HostStatus }>({ cmd: "status" }, 7000)).status;
+    return await ask<State>({ cmd: "status" }, 7000);
   } catch (e) {
     const { message } = e as Error;
-    return message === "down" || message === "busy" ? message : "error";
+    return { status: message === "down" || message === "busy" ? message : "error" };
   }
 }
 
-export const listSite = (url: string) => ask<Found[]>({ cmd: "list", url }, 20_000);
+/** Adds the logins Apple has for a site to the list, and returns the keys of all it matched. */
+export const learn = async (url: string) => (await ask<{ keys: string[] }>({ cmd: "learn", url }, 40_000)).keys;
+/** Starts asking Apple about every site Brave knows. The host carries on when Raycast closes. */
+export const fillFromBrave = () => ask<Fill>({ cmd: "fill" }, 10_000);
 export const getPassword = async (url: string, username: string) =>
   (await ask<{ password: string }>({ cmd: "password", url, username }, 70_000)).password;
 export const getCode = async (url: string, username: string) =>

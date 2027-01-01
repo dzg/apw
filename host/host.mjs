@@ -2,8 +2,9 @@
 // in a private headless Chrome over the DevTools pipe. No network port, nothing patched.
 //   node host/host.mjs            run the host
 //   node host/host.mjs status     down | starting | unpaired | pairing | ready
-//   node host/host.mjs pair       show Apple's PIN window, ask for the PIN, check it really worked, try a lookup
-import { spawn, execFileSync } from "node:child_process";
+//   node host/host.mjs pair       show Apple's PIN window, ask for the PIN, check it really worked
+//   node host/host.mjs fill [n]   build the index from the sites in Brave, or only its n most visited
+import { spawn, execFile, execFileSync } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import fs from "node:fs";
 import net from "node:net";
@@ -191,6 +192,8 @@ const passwordQuery = (url, username) =>
   query(5, "CmdGetPassword4LoginName", { ACT: 2, URL: url, USR: username }, { url }, SECRET_WAIT);
 const codeQuery = (url, username) => query(17, "CmdDidFillOneTimeCode",
   { ACT: 2, TYPE: "oneTimeCodes", frameURLs: [`https://${url}`], ...(username && { username }) }, {}, SECRET_WAIT);
+// Which logins have a one-time code. This form of the question returns no codes.
+const hasCodeQuery = (url) => query(16, "CmdGetOneTimeCodes", { ACT: 5, TYPE: "oneTimeCodes", frameURLs: [`https://${url}`] });
 
 // Apple's replies carry no request number, so only one question is open at a time.
 let queue = Promise.resolve();
@@ -206,8 +209,98 @@ function entries(reply) {
   return reply.Entries ?? Object.keys(reply).filter((k) => k.startsWith("Entry_")).map((k) => reply[k]);
 }
 
+// ---------- Index of logins: site, title, username, has a one-time code. Never a password. Only the host writes it. ----------
+const INDEX = path.join(DATA, "index.json");
+const plain = (site) => site.toLowerCase().replace(/^www\./, "");
+const keyOf = (l) => `${plain(l.site)}/${l.username}`;
+
+function loadIndex() {
+  try {
+    return JSON.parse(fs.readFileSync(INDEX, "utf8")).logins;
+  } catch (e) {
+    if (e.code === "ENOENT") return [];
+    throw new Error("the list of logins can't be read");
+  }
+}
+
+function saveIndex(logins) {
+  const order = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) || a.username.localeCompare(b.username);
+  fs.writeFileSync(`${INDEX}.new`, JSON.stringify({ version: 1, logins: logins.sort(order) }), { mode: 0o600 });
+  fs.renameSync(`${INDEX}.new`, INDEX);
+}
+
+// Asks Apple which logins a site has and adds the ones the index lacks. Names only.
+async function learn(url) {
+  const found = (await askApple(listQuery(url), 15_000)).filter((e) => typeof e.USR === "string" && e.sites?.length);
+  if (!found.length) return { keys: [], added: 0 };
+  const has = (l, e) => l.username === e.USR && e.sites.some((s) => plain(s) === plain(l.site));
+  let codes = null;
+  if (found.some((e) => !loadIndex().some((l) => has(l, e)))) codes = await askApple(hasCodeQuery(url), 15_000).catch(() => null);
+  const index = loadIndex();
+  const before = index.length;
+  const keys = found.flatMap((e) => {
+    const mine = index.filter((l) => has(l, e));
+    if (mine.length) return mine.map(keyOf);
+    const site = e.sites[0];
+    const login = { site, title: e.customTitle || plain(site), username: e.USR, code: codes ? codes.some((c) => c.username === e.USR) : undefined };
+    index.push(login);
+    return [keyOf(login)];
+  });
+  if (index.length > before) saveIndex(index);
+  return { keys, added: index.length - before };
+}
+
+// The sites Brave has in its history or icon store, most visited first. Read on this Mac, only to ask Apple about each.
+async function braveSites() {
+  const brave = path.join(os.homedir(), "Library/Application Support/BraveSoftware");
+  const dirs = (d) => fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(d, e.name));
+  // Everything up to the third slash: https://host/
+  const host = (c) => `substr(${c}, 1, instr(${c}, '://') + 2 + instr(substr(${c}, instr(${c}, '://') + 3) || '/', '/'))`;
+  const read = (file, sql) => new Promise((resolve) => execFile("/usr/bin/sqlite3",
+    // Brave keeps its files locked; `immutable` reads them anyway and can't write.
+    ["-readonly", `file:${encodeURI(file)}?immutable=1`, sql], { maxBuffer: 64 << 20 }, (_, out) => resolve(out ?? "")));
+  const lines = (await Promise.all(dirs(brave).flatMap(dirs).flatMap((profile) => [
+    read(path.join(profile, "History"), `SELECT sum(visit_count), ${host("url")} h FROM urls WHERE url LIKE 'http%' GROUP BY h`),
+    read(path.join(profile, "Favicons"), `SELECT 0, ${host("page_url")} h FROM icon_mapping WHERE page_url LIKE 'http%' GROUP BY h`),
+  ]))).join("\n").split("\n");
+  const visits = new Map();
+  for (const line of lines) {
+    const bar = line.indexOf("|");
+    let site;
+    try { site = plain(new URL(line.slice(bar + 1)).hostname); } catch { continue; }
+    if (SITE.test(site)) visits.set(site, (visits.get(site) ?? 0) + Number(line.slice(0, bar)));
+  }
+  return [...visits].sort((a, b) => b[1] - a[1]).map(([site]) => site);
+}
+
+let fill = null;
+async function runFill(limit) {
+  const began = Date.now();
+  try {
+    const sites = (await braveSites()).slice(0, limit);
+    fill.total = sites.length;
+    let failed = 0;
+    for (const site of sites) {
+      try {
+        fill.added += (await learn(site)).added;
+        failed = 0;
+      } catch (e) {
+        // Never push on against a session that is gone or a helper that stopped answering.
+        if (e.message === "unpaired" || phase !== "up" || ++failed === 3) throw e;
+      }
+      fill.done++;
+    }
+  } catch (e) {
+    fill.error = e.message;
+  }
+  fill.running = false;
+  log(`fill: asked ${fill.done} of ${fill.total} sites in ${Math.round((Date.now() - began) / 1000)} s, added ${fill.added}`,
+    fill.error ? `- stopped: ${fill.error}` : "");
+}
+
+const SITE = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i;
 const checkSite = (url) => {
-  if (typeof url !== "string" || !/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(url)) throw new Error("not a site");
+  if (typeof url !== "string" || !SITE.test(url)) throw new Error("not a site");
   return url;
 };
 const checkName = (name) => {
@@ -237,7 +330,7 @@ async function status() {
     return { status: phase };
   }
   const map = { SessionKeySet: "ready", ChallengeSent: "pairing", MSG1Set: "pairing", NotInSession: "unpaired" };
-  return { status: map[state] ?? "error", state, extension: browser.extVersion };
+  return { status: map[state] ?? "error", state, extension: browser.extVersion, ...(fill && { fill }) };
 }
 
 async function waitFor(test, ms) {
@@ -266,9 +359,16 @@ const commands = {
     if (s.status !== "ready") throw new Error("wrong PIN");
     return { ok: true };
   },
-  async list({ url }) {
-    const found = await askApple(listQuery(checkSite(url)), 15_000);
-    return found.map((e) => ({ username: e.USR, sites: e.sites ?? [], title: e.customTitle || undefined }));
+  // Adds what Apple has for this site to the index, and returns the index keys it matched.
+  learn: ({ url }) => learn(checkSite(url)),
+  // Starts asking Apple about Brave's sites, and returns at once. `status` shows how far it is.
+  async fill({ limit }) {
+    if (fill?.running) return fill;
+    const { status: now } = await status();
+    if (now !== "ready") throw new Error(now);
+    fill = { running: true, done: 0, total: 0, added: 0 };
+    runFill(Number.isInteger(limit) && limit > 0 ? limit : Infinity);
+    return fill;
   },
   // The password or code of exactly this username, or an error. Never another login's.
   async password({ url, username }) {
@@ -384,9 +484,6 @@ async function pair() {
     const start = await ask({ cmd: "pairStart" });
     if (!start.already) await ask({ cmd: "pairPin", pin: (await rl.question("PIN shown by macOS: ")).trim() });
     console.log(start.already ? "Already paired." : "Paired, and Apple's session confirms it.");
-    const site = (await rl.question("A site you have a login for (e.g. google.com): ")).trim();
-    const r = await ask({ cmd: "list", url: site });
-    console.log(`Lookup works: ${r.length} login(s) for ${site}.`);
   } finally {
     rl.close();
   }
@@ -397,6 +494,7 @@ try {
   if (mode === "run") await run();
   else if (mode === "status") console.log(JSON.stringify(await ask({ cmd: "status" })));
   else if (mode === "pair") await pair();
+  else if (mode === "fill") console.log(JSON.stringify(await ask({ cmd: "fill", limit: Number(process.argv[3]) || undefined })));
   else throw new Error(`unknown command ${mode}`);
 } catch (e) {
   console.error(e.message);

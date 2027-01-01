@@ -1,11 +1,10 @@
 import { Action, ActionPanel, Clipboard, Color, Icon, List, showHUD, showToast, Toast, useNavigation } from "@raycast/api";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { currentSite } from "./current-site";
 import { cachedIcons, findIcons } from "./favicons";
-import { explain, getCode, getPassword, HostStatus, hostStatus, listSite, startHost } from "./host";
-import { Import } from "./import";
+import { explain, Fill, fillFromBrave, getCode, getPassword, HostStatus, hostState, learn, startHost } from "./host";
 import { letterIcon } from "./letter-icon";
-import { keyOf, loadLogins, Login, plain, saveLogins, search } from "./logins";
+import { keyOf, loadLogins, Login, plain, search } from "./logins";
 import { Pair } from "./pair";
 
 const ROWS = 200;
@@ -24,39 +23,38 @@ export default function Command() {
   const [logins, setLogins] = useState(loadLogins);
   const [text, setText] = useState("");
   const [status, setStatus] = useState<HostStatus>();
+  const [fill, setFill] = useState<Fill>();
+  const added = useRef(0);
   const [site, setSite] = useState<string>();
   const [appleKeys, setAppleKeys] = useState<string[]>([]);
   const [looking, setLooking] = useState(false);
 
-  const refresh = useCallback(() => hostStatus().then(setStatus), []);
+  const refresh = useCallback(async () => {
+    const state = await hostState();
+    setStatus(state.status);
+    setFill(state.fill);
+    if (state.fill && state.fill.added !== added.current) {
+      added.current = state.fill.added;
+      setLogins(loadLogins());
+    }
+  }, []);
+  const ask = useCallback(async (url: string) => {
+    const keys = await learn(url);
+    setLogins(loadLogins());
+    return keys;
+  }, []);
   useEffect(() => {
     refresh();
     currentSite().then(setSite);
   }, []);
   useEffect(() => {
-    const timer = setInterval(refresh, status === "ready" ? 15_000 : 3000);
+    const timer = setInterval(refresh, status === "ready" && !fill?.running ? 15_000 : 3000);
     return () => clearInterval(timer);
-  }, [status]);
-
-  /** Asks Apple about one site, adds logins the list doesn't have, and returns all keys it matched. */
-  const learn = useCallback(async (url: string) => {
-    const known = loadLogins();
-    const added: Login[] = [];
-    const keys = (await listSite(url)).flatMap(({ username, sites, title }) => {
-      if (!sites.length) return [];
-      const mine = known.filter((l) => l.username === username && sites.some((s) => plain(s) === plain(l.site)));
-      if (mine.length) return mine.map(keyOf);
-      const login = { site: sites[0], title: title ?? plain(sites[0]), username };
-      added.push(login);
-      return [keyOf(login)];
-    });
-    if (added.length) setLogins(saveLogins([...known, ...added]));
-    return keys;
-  }, []);
+  }, [status, fill?.running]);
 
   const ready = status === "ready";
   useEffect(() => {
-    if (ready && site) learn(site).then(setAppleKeys, () => undefined);
+    if (ready && site) ask(site).then(setAppleKeys, () => undefined);
   }, [ready, site]);
 
   const found = useMemo(() => search(logins, text), [logins, text]);
@@ -65,7 +63,7 @@ export default function Command() {
     if (!ready || found.length || !DOMAIN.test(typed)) return;
     const timer = setTimeout(() => {
       setLooking(true);
-      learn(typed)
+      ask(typed)
         .catch(() => undefined)
         .finally(() => setLooking(false));
     }, 500);
@@ -90,13 +88,19 @@ export default function Command() {
       .catch(() => undefined);
   }, [sites]);
 
-  const imported = (list: Login[]) => setLogins(list);
+  const startFill = async () => {
+    try {
+      await fillFromBrave();
+    } catch (e) {
+      await showToast({ style: Toast.Style.Failure, title: explain(e) });
+    }
+    await refresh();
+  };
+  const fillAction = <Action title="Add Logins for Sites in Brave" icon={Icon.Download} onAction={startFill} />;
   const row = (l: Login) => (
-    <Row key={keyOf(l)} login={l} icon={icons[plain(l.site)]} onPaired={refresh} onImported={imported} />
+    <Row key={keyOf(l)} login={l} icon={icons[plain(l.site)]} onPaired={refresh} fillAction={fillAction} />
   );
-  const importAction = <Action.Push title="Import Logins" icon={Icon.Download} target={<Import onImported={imported} />} />;
-  // With an empty list, importing comes first; it needs no pairing.
-  const notice = logins.length && status && status !== "ready" ? status : undefined;
+  const notice = status && status !== "ready" ? status : undefined;
 
   return (
     <List
@@ -107,35 +111,42 @@ export default function Command() {
       // The site's logins arrive a moment after the list, so Enter must move up to them.
       selectedItemId={typed ? undefined : notice ? "notice" : here.length ? keyOf(here[0]) : undefined}
     >
-      {logins.length ? (
+      {logins.length || !ready ? (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
           title={looking ? "Asking Apple Passwords…" : "No login found"}
           description={DOMAIN.test(typed) ? undefined : "To look up a login that isn't in the list, type its full address, like example.com"}
-          actions={<ActionPanel>{importAction}</ActionPanel>}
+          actions={<ActionPanel>{fillAction}</ActionPanel>}
         />
       ) : (
         <List.EmptyView
           icon={Icon.Download}
-          title="Import your logins"
-          description="Press Enter to fill the list from Apple's Passwords app"
-          actions={<ActionPanel>{importAction}</ActionPanel>}
+          title={fill?.running ? "Filling the list…" : "Fill the list"}
+          description={
+            fill?.running
+              ? `Asked Apple about ${fill.done} of ${fill.total} sites`
+              : "Press Enter to ask Apple Passwords about the sites in Brave. Only names are read, never passwords."
+          }
+          actions={<ActionPanel>{fillAction}</ActionPanel>}
         />
       )}
-      {notice && <Notice status={notice} onChange={refresh} importAction={importAction} />}
+      {notice && <Notice status={notice} onChange={refresh} fillAction={fillAction} />}
       <List.Section title="This Site" subtitle={site && plain(site)}>
         {here.map(row)}
       </List.Section>
-      <List.Section title="All Logins" subtitle={String(rest.length)}>
+      <List.Section
+        title="All Logins"
+        subtitle={fill?.running ? `${rest.length}, asked about ${fill.done} of ${fill.total} sites` : String(rest.length)}
+      >
         {rest.slice(0, ROWS).map(row)}
       </List.Section>
     </List>
   );
 }
 
-type NoticeProps = { status: Exclude<HostStatus, "ready">; onChange: () => void; importAction: ActionPanel.Props["children"] };
+type NoticeProps = { status: Exclude<HostStatus, "ready">; onChange: () => void; fillAction: ActionPanel.Props["children"] };
 
-function Notice({ status, onChange, importAction }: NoticeProps) {
+function Notice({ status, onChange, fillAction }: NoticeProps) {
   const { title, text, icon, color } = NOTICE[status] ?? NOTICE.error;
   const start = async () => {
     try {
@@ -160,16 +171,16 @@ function Notice({ status, onChange, importAction }: NoticeProps) {
           ) : (
             <Action title="Check Again" icon={Icon.ArrowClockwise} onAction={onChange} />
           )}
-          {importAction}
+          {fillAction}
         </ActionPanel>
       }
     />
   );
 }
 
-type RowProps = { login: Login; icon?: string; onPaired: () => void; onImported: (logins: Login[]) => void };
+type RowProps = { login: Login; icon?: string; onPaired: () => void; fillAction: ActionPanel.Props["children"] };
 
-function Row({ login, icon, onPaired, onImported }: RowProps) {
+function Row({ login, icon, onPaired, fillAction }: RowProps) {
   const { push } = useNavigation();
   const name = login.username ? `${login.title} (${login.username})` : login.title;
 
@@ -234,7 +245,7 @@ function Row({ login, icon, onPaired, onImported }: RowProps) {
               }
             />
           )}
-          <Action.Push title="Import Logins" icon={Icon.Download} target={<Import onImported={onImported} />} />
+          {fillAction}
         </ActionPanel>
       }
     />

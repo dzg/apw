@@ -14,12 +14,14 @@ Newest first. This repo is a PUBLIC fork: nothing personal in here.
 - Site icons (`raycast/src/favicons.ts`): copied from the icon stores Brave keeps on disk, read-only, only for the sites in the
   list, cached in `~/.apw-next/icons` (0600). No network. Sites without one get a letter tile (`letter-icon.ts`).
 - Built the same day, NOT yet tried with real data or a real pairing:
-  - Host: `list` (names only), `password` (helper command 5) and `code` (17). One question at a time, replies matched to the site,
+  - Host: `password` (helper command 5), `code` (17), `learn` (4, names only). One question at a time, replies matched to the site,
     and only the exact username is accepted; two different matching passwords is an error, never a guess. Secrets wait up to 60 s in
     case macOS asks for Touch ID.
-  - Index `~/.apw-next/index.json` (0600): site, title, username, and whether there is a one-time code. Filled by Import Logins from
-    an Apple Passwords CSV export, which it offers to delete. Apple's answers for the current site, or for a full address typed
-    with no match, add missing logins. Importing again replaces the list.
+  - Index `~/.apw-next/index.json` (0600), written only by the host: site, title, username, and whether there is a one-time code.
+  - No CSV export: Ze'ev rejected it ("that defeats the whole purpose") and it is removed. Instead `fill` reads the site names in
+    Brave's history and icon stores (1,620 sites, 0.4 s) and asks Apple about each, names only. It stops if the session ends or after
+    three failures in a row. Logins for sites Brave never saw are added by typing the full address, or by visiting the site.
+  - Next: pair, `node host/host.mjs fill 20` to see speed and whether the helper copes, then the full fill.
   - This Site: the address in the front browser window, read with AppleScript (macOS asks once), plus whatever Apple matches to it.
     Matching other apps by name was discussed; Ze'ev said leave it for now.
   - Raycast caches the app icon by file name: rename the file when the picture changes.
