@@ -1,88 +1,85 @@
-import { Action, ActionPanel, Detail, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
-import { useEffect, useRef, useState } from "react";
+import { Action, ActionPanel, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
+import { useRef, useState } from "react";
 import { explain, hostState, requestPin, sendPin } from "./host";
 
-export function Pair({ onPaired }: { onPaired: () => void }) {
+type Done = { onPaired: () => void; onFailed: (problem: string) => void };
+
+/** Has macOS show a PIN, with only a small toast meanwhile. True once a PIN is on screen. */
+async function showPin({ onPaired, onFailed }: Done, reuse: boolean): Promise<boolean> {
+  const toast = await showToast({ style: Toast.Style.Animated, title: "Asking macOS for a PIN" });
+  try {
+    // Raycast may have closed while a PIN was on screen. Asking again would replace it.
+    if (!(reuse && (await hostState()).status === "pairing") && (await requestPin()).already) {
+      onPaired();
+      return false;
+    }
+    return true;
+  } catch (e) {
+    onFailed(explain(e));
+    return false;
+  } finally {
+    await toast.hide();
+  }
+}
+
+/** Starts pairing. The PIN screen opens only when there is a PIN to type. */
+export function usePairing(done: Done): () => Promise<void> {
+  const { push } = useNavigation();
+  const asking = useRef(false);
+  return async () => {
+    if (asking.current) return;
+    asking.current = true;
+    if (await showPin(done, true)) push(<Pin {...done} />);
+    asking.current = false;
+  };
+}
+
+// A list, not a form: its top bar takes the PIN and plain Enter sends it. Forms only submit with Cmd+Enter.
+function Pin(done: Done) {
   const { pop } = useNavigation();
   const [pin, setPin] = useState("");
-  const [error, setError] = useState<string>();
-  const [stage, setStage] = useState<"asking" | "waiting" | "checking" | "failed">("asking");
-  const asked = useRef(false);
+  const [checking, setChecking] = useState(false);
 
-  async function paired() {
-    await showToast({ style: Toast.Style.Success, title: "Paired with Apple Passwords" });
-    onPaired();
+  async function submit() {
+    if (checking) return;
+    if (pin.length !== 6) {
+      await showToast({ style: Toast.Style.Failure, title: "The PIN has 6 digits" });
+      return;
+    }
+    setChecking(true);
+    try {
+      // The host answers only after Apple's own session says it is paired.
+      await sendPin(pin);
+      await showToast({ style: Toast.Style.Success, title: "Paired with Apple Passwords" });
+      done.onPaired();
+    } catch (e) {
+      done.onFailed((e as Error).message === "wrong PIN" ? "Wrong PIN" : explain(e));
+    }
     pop();
   }
 
   async function newPin() {
-    setStage("asking");
-    setError(undefined);
     setPin("");
-    try {
-      if ((await requestPin()).already) return paired();
-      setStage("waiting");
-    } catch (e) {
-      setError(explain(e));
-      setStage("failed");
-    }
+    if (!(await showPin(done, false))) pop();
   }
 
-  useEffect(() => {
-    if (asked.current) return;
-    asked.current = true;
-    // Raycast may have closed while the PIN was on screen. Asking again would replace that PIN.
-    hostState().then(({ status }) => (status === "pairing" ? setStage("waiting") : newPin()));
-  }, []);
-
-  async function submit() {
-    if (stage !== "waiting") return;
-    if (pin.length !== 6) return setError("The PIN has 6 digits");
-    setStage("checking");
-    try {
-      // The host answers only after Apple's own session says it is paired.
-      await sendPin(pin);
-      await paired();
-    } catch (e) {
-      setError((e as Error).message === "wrong PIN" ? "Wrong PIN" : explain(e));
-      setStage("failed");
-    }
-  }
-
-  const fresh = <Action key="new" title="Get a New PIN" icon={Icon.ArrowClockwise} onAction={newPin} />;
-  const title = "Pair with Apple Passwords";
-
-  if (stage === "asking") return <Detail navigationTitle={title} isLoading markdown="# Asking macOS for a PIN…" />;
-  if (stage === "failed") {
-    return (
-      <Detail
-        navigationTitle={title}
-        markdown={`# ${error ?? "Not paired"}\n\nPress **Enter** to get a new PIN.`}
-        actions={<ActionPanel>{fresh}</ActionPanel>}
-      />
-    );
-  }
-  // A list, not a form: its top bar takes the PIN and plain Enter sends it. Forms only submit with Cmd+Enter.
   return (
     <List
-      navigationTitle={title}
+      navigationTitle="Pair with Apple Passwords"
       filtering={false}
-      isLoading={stage === "checking"}
+      isLoading={checking}
       searchText={pin}
-      onSearchTextChange={(value) => {
-        setPin(value.replace(/\D/g, "").slice(0, 6));
-        setError(undefined);
-      }}
+      onSearchTextChange={(value) => setPin(value.replace(/\D/g, "").slice(0, 6))}
       searchBarPlaceholder="6-digit PIN"
     >
       <List.EmptyView
         icon={Icon.Key}
-        title={stage === "checking" ? "Checking the PIN with Apple…" : (error ?? "Type the PIN macOS is showing")}
-        description={stage === "checking" ? undefined : "Then press Enter"}
+        title="Type the PIN macOS is showing"
+        description="Then press Enter"
         actions={
           <ActionPanel>
             <Action title="Pair" icon={Icon.Key} onAction={submit} />
-            {fresh}
+            <Action title="Get a New PIN" icon={Icon.ArrowClockwise} onAction={newPin} />
           </ActionPanel>
         }
       />

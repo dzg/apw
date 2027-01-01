@@ -1,11 +1,11 @@
-import { Action, ActionPanel, Clipboard, closeMainWindow, Color, Icon, List, open, showHUD, showToast, Toast, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Clipboard, closeMainWindow, Color, Icon, List, open, showHUD, showToast, Toast } from "@raycast/api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { currentSite } from "./current-site";
 import { cachedIcons, findIcons } from "./favicons";
 import { explain, Fill, fillFromBrave, getCode, getPassword, HostStatus, hostState, learn, openInPasswords, startHost } from "./host";
 import { letterIcon } from "./letter-icon";
 import { keyOf, loadLogins, Login, personal, plain, search } from "./logins";
-import { Pair } from "./pair";
+import { usePairing } from "./pair";
 import { Rename } from "./rename";
 import { loadNames, loadRemoved, saveNames, saveRemoved } from "./store";
 import { loadUsage, recordUse, sortByUse } from "./usage";
@@ -45,6 +45,17 @@ export default function Command() {
       setLogins(loadLogins());
     }
   }, []);
+  const [problem, setProblem] = useState<string>();
+  const pair = usePairing({
+    onPaired: () => {
+      setProblem(undefined);
+      refresh();
+    },
+    onFailed: (message) => {
+      setProblem(message);
+      refresh();
+    },
+  });
   const ask = useCallback(async (url: string) => {
     const keys = await learn(url);
     setLogins(loadLogins());
@@ -130,7 +141,7 @@ export default function Command() {
     </ActionPanel.Section>
   );
   const row = (l: Login) => (
-    <Row key={keyOf(l)} login={l} icon={icons[plain(l.site)]} onPaired={refresh} onUsed={() => setUsage(recordUse(l))} onRemove={() => remove(l)} onRename={(name) => rename(l, name)} fillAction={fillAction} />
+    <Row key={keyOf(l)} login={l} icon={icons[plain(l.site)]} onPair={pair} onUsed={() => setUsage(recordUse(l))} onRemove={() => remove(l)} onRename={(name) => rename(l, name)} fillAction={fillAction} />
   );
   const notice = status && status !== "ready" ? status : undefined;
 
@@ -162,7 +173,7 @@ export default function Command() {
           actions={<ActionPanel>{fillAction}</ActionPanel>}
         />
       )}
-      {notice && <Notice status={notice} onChange={refresh} fillAction={fillAction} />}
+      {notice && <Notice status={notice} problem={problem} onPair={pair} onChange={refresh} fillAction={fillAction} />}
       <List.Section title="This Site" subtitle={site && plain(site)}>
         {here.map(row)}
       </List.Section>
@@ -176,10 +187,11 @@ export default function Command() {
   );
 }
 
-type NoticeProps = { status: Exclude<HostStatus, "ready">; onChange: () => void; fillAction: ActionPanel.Props["children"] };
+type NoticeProps = { status: Exclude<HostStatus, "ready">; problem?: string; onPair: () => void; onChange: () => void; fillAction: ActionPanel.Props["children"] };
 
-function Notice({ status, onChange, fillAction }: NoticeProps) {
-  const { title, text, icon, color } = NOTICE[status] ?? NOTICE.error;
+function Notice({ status, problem, onPair, onChange, fillAction }: NoticeProps) {
+  const failed = problem && status === "unpaired" ? { title: problem, text: "Press Enter to get a new PIN" } : undefined;
+  const { title, text, icon, color } = { ...(NOTICE[status] ?? NOTICE.error), ...failed };
   const start = async () => {
     try {
       await startHost();
@@ -197,7 +209,7 @@ function Notice({ status, onChange, fillAction }: NoticeProps) {
       actions={
         <ActionPanel>
           {status === "unpaired" || status === "pairing" ? (
-            <Action.Push title="Pair with a PIN" icon={Icon.Key} target={<Pair onPaired={onChange} />} />
+            <Action title={failed ? "Get a New PIN" : "Pair with a PIN"} icon={Icon.Key} onAction={onPair} />
           ) : status === "down" ? (
             <Action title="Start the Host" icon={Icon.Play} onAction={start} />
           ) : (
@@ -210,10 +222,9 @@ function Notice({ status, onChange, fillAction }: NoticeProps) {
   );
 }
 
-type RowProps = { login: Login; icon?: string; onPaired: () => void; onUsed: () => void; onRemove: () => void; onRename: (name: string) => void; fillAction: ActionPanel.Props["children"] };
+type RowProps = { login: Login; icon?: string; onPair: () => void; onUsed: () => void; onRemove: () => void; onRename: (name: string) => void; fillAction: ActionPanel.Props["children"] };
 
-function Row({ login, icon, onPaired, onUsed, onRemove, onRename, fillAction }: RowProps) {
-  const { push } = useNavigation();
+function Row({ login, icon, onPair, onUsed, onRemove, onRename, fillAction }: RowProps) {
   const title = login.name ?? login.title;
   const name = login.username ? `${title} (${login.username})` : title;
 
@@ -228,7 +239,7 @@ function Row({ login, icon, onPaired, onUsed, onRemove, onRename, fillAction }: 
       toast.style = Toast.Style.Failure;
       toast.title = explain(e);
       if ((e as Error).message === "unpaired") {
-        toast.primaryAction = { title: "Pair", onAction: () => push(<Pair onPaired={onPaired} />) };
+        toast.primaryAction = { title: "Pair", onAction: onPair };
       }
     }
   }
