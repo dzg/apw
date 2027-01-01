@@ -197,7 +197,7 @@ function Notice({ status, onChange, fillAction }: NoticeProps) {
       actions={
         <ActionPanel>
           {status === "unpaired" || status === "pairing" ? (
-            <Action.Push title="Pair with a Pin" icon={Icon.Key} target={<Pair onPaired={onChange} />} />
+            <Action.Push title="Pair with a PIN" icon={Icon.Key} target={<Pair onPaired={onChange} />} />
           ) : status === "down" ? (
             <Action title="Start the Host" icon={Icon.Play} onAction={start} />
           ) : (

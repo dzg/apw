@@ -26,7 +26,9 @@ Newest first. This repo is a PUBLIC fork: nothing personal in here.
   - Proven by Ze'ev: a real password pasted, and it does not show in Raycast's Clipboard History.
   - Several logins on one site stay together: the last one used on top, the rest by how often used. Counts are in
     `~/.apw-next/usage.json` (0600), written by the extension on every paste or copy of a password or code.
-  - Still to try: a one-time code, This Site, and one wrong PIN. Then a permanent install of the host.
+  - Proven by Ze'ev: one wrong PIN is refused and not reported as paired.
+  - Pairing is a list, not a form, so the PIN goes in the top bar and plain Enter sends it; no PIN field without a PIN waiting.
+  - Still to try: pairing again after the wrong PIN, a one-time code, This Site. Then a permanent install of the host.
   - Remove from List (Ctrl+X, with Undo and Restore Removed Logins) only hides a login here; the keys are in `~/.apw-next/removed.json`.
     Rename (Cmd+R) gives a login a name of one's own in this list, in `names.json`; search still finds the original name.
     Open in Passwords (Cmd+O) uses the extension's own `startPasswordsApp`, which searches for the site. Not tried yet: it needs a
