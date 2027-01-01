@@ -262,7 +262,7 @@ async function notFound(url, username) {
   throw new Error(dropped.includes(keyOf({ site: url, username })) ? "gone" : "not found");
 }
 
-// The sites Brave has in its history or icon store, most visited first. Read on this Mac, only to ask Apple about each.
+// The sites Brave has in its history, icon store or bookmarks, most visited first. Read on this Mac, only to ask Apple about each.
 async function braveSites() {
   const brave = path.join(os.homedir(), "Library/Application Support/BraveSoftware");
   const dirs = (d) => fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(d, e.name));
@@ -271,9 +271,17 @@ async function braveSites() {
   const read = (file, sql) => new Promise((resolve) => execFile("/usr/bin/sqlite3",
     // Brave keeps its files locked; `immutable` reads them anyway and can't write.
     ["-readonly", `file:${encodeURI(file)}?immutable=1`, sql], { maxBuffer: 64 << 20 }, (_, out) => resolve(out ?? "")));
+  const bookmarks = (profile) => {
+    const found = [];
+    try {
+      JSON.parse(fs.readFileSync(path.join(profile, "Bookmarks"), "utf8"), (key, value) => (key === "url" && found.push(`0|${value}`), value));
+    } catch { /* this profile has none */ }
+    return found.join("\n");
+  };
   const lines = (await Promise.all(dirs(brave).flatMap(dirs).flatMap((profile) => [
     read(path.join(profile, "History"), `SELECT sum(visit_count), ${host("url")} h FROM urls WHERE url LIKE 'http%' GROUP BY h`),
     read(path.join(profile, "Favicons"), `SELECT 0, ${host("page_url")} h FROM icon_mapping WHERE page_url LIKE 'http%' GROUP BY h`),
+    bookmarks(profile),
   ]))).join("\n").split("\n");
   const visits = new Map();
   for (const line of lines) {

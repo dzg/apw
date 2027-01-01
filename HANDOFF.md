@@ -33,8 +33,11 @@ Newest first. This repo is a PUBLIC fork: nothing personal in here.
     also asks about the index's own sites). An error never drops anything. Checked on the real list: 630 to 628, and the 2 that went
     were really deleted.
   - Sites with a port (11 logins) were refused by the host and could not paste; now allowed, and Apple answers for all 11.
-  - Gaps: the list has 628 logins while the Passwords app counts
-    2,081 items, of which 331 Wi-Fi and 100 passkeys.
+  - The fill also reads Brave's bookmarks (2027-01-01: 83 more, now 711 logins). The Passwords app counts 2,081 items, of which 331
+    Wi-Fi and 100 passkeys, so many are still missing. Measured: asking the main domain finds every login on its subdomains (361 of
+    361), at about 3 ms a site. So a public list of popular sites (Tranco, a million, about an hour) would find more; Ze'ev was
+    offered it and chose "Only bookmarks". Browsers' saved-password files were not opened.
+  - The running host is older than the installed copy; the copy takes over at the next start.
   - Still to try: a one-time code, This Site.
   - Hide (Ctrl+X, with Undo) only hides a login here; keys in `~/.apw-next/hidden.json`. Show Hidden Logins lists them, to bring
     back one by one or all.
