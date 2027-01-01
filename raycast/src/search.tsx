@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Form, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
-import { getAvatarIcon } from "@raycast/utils";
 import { useState } from "react";
+import { letterIcon } from "./letter-icon";
 import { HostStatus, Login, SAMPLE, SAMPLE_SITE, search } from "./logins";
 
 const NOTICE = {
@@ -66,8 +66,7 @@ function Notice({ status }: { status: Exclude<HostStatus, "ready"> }) {
 function Row({ login }: { login: Login }) {
   return (
     <List.Item
-      // Drawn on this Mac. Fetching site icons would tell an icon service which sites you have logins for.
-      icon={getAvatarIcon(login.title)}
+      icon={letterIcon(login.title)}
       title={login.title}
       subtitle={login.username}
       accessories={[...(login.code ? [{ icon: Icon.Clock, tooltip: "Has a one-time code" }] : []), { text: login.site }]}
