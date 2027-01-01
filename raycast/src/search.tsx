@@ -25,7 +25,7 @@ export default function Command() {
       searchBarPlaceholder="Search by name, site or username"
       searchBarAccessory={
         // Only for looking at each state. It goes away with the sample data.
-        <List.Dropdown tooltip="Preview a state" onChange={(v) => setStatus(v as HostStatus)}>
+        <List.Dropdown tooltip="Preview a state" defaultValue="ready" onChange={(v) => setStatus(v in NOTICE ? (v as HostStatus) : "ready")}>
           <List.Dropdown.Item title="Preview: Ready" value="ready" />
           <List.Dropdown.Item title="Preview: Not paired" value="unpaired" />
           <List.Dropdown.Item title="Preview: Busy" value="busy" />
