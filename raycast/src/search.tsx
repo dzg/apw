@@ -9,7 +9,7 @@ import { keyOf, loadLogins, Login, personal, plain, search } from "./logins";
 import { usePairing } from "./pair";
 import { Rename } from "./rename";
 import { loadHidden, loadNames, saveHidden, saveNames } from "./store";
-import { loadUsage, recordUse, sortByUse } from "./usage";
+import { loadMemory, recordUse, sortByUse } from "./usage";
 
 const ROWS = 200;
 const DOMAIN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
@@ -29,11 +29,11 @@ export default function Command() {
   const [hiddenKeys, setHiddenKeys] = useState(loadHidden);
   const [names, setNames] = useState(loadNames);
   const { shown: logins, hidden } = useMemo(() => personal(all, hiddenKeys, names), [all, hiddenKeys, names]);
-  const [usage, setUsage] = useState(loadUsage);
+  const [memory, setMemory] = useState(loadMemory);
   const [text, setText] = useState("");
   const [status, setStatus] = useState<HostStatus>();
   const [fill, setFill] = useState<Fill>();
-  const added = useRef(0);
+  const changes = useRef(0);
   const [site, setSite] = useState<string>();
   const [appleKeys, setAppleKeys] = useState<string[]>([]);
   const [looking, setLooking] = useState(false);
@@ -42,8 +42,9 @@ export default function Command() {
     const state = await hostState();
     setStatus(state.status);
     setFill(state.fill);
-    if (state.fill && state.fill.added !== added.current) {
-      added.current = state.fill.added;
+    const count = state.fill ? state.fill.added + state.fill.dropped : 0;
+    if (count !== changes.current) {
+      changes.current = count;
       setLogins(loadLogins());
     }
   }, []);
@@ -77,7 +78,7 @@ export default function Command() {
     if (ready && site) ask(site).then(setAppleKeys, () => undefined);
   }, [ready, site]);
 
-  const found = useMemo(() => sortByUse(search(logins, text), usage), [logins, text, usage]);
+  const found = useMemo(() => sortByUse(search(logins, text), text, memory), [logins, text, memory]);
   const typed = text.trim();
   useEffect(() => {
     if (!ready || found.length || !DOMAIN.test(typed)) return;
@@ -149,7 +150,7 @@ export default function Command() {
     </ActionPanel.Section>
   );
   const row = (l: Login) => (
-    <Row key={keyOf(l)} login={l} icon={icons[plain(l.site)]} onPair={pair} onUsed={() => setUsage(recordUse(l))} onHide={() => hide(l)} onRename={(name) => rename(l, name)} fillAction={fillAction} />
+    <Row key={keyOf(l)} login={l} icon={icons[plain(l.site)]} onPair={pair} onUsed={() => setMemory(recordUse(l, text))} onGone={() => setLogins(loadLogins())} onHide={() => hide(l)} onRename={(name) => rename(l, name)} fillAction={fillAction} />
   );
   const notice = status && status !== "ready" ? status : undefined;
 
@@ -230,9 +231,9 @@ function Notice({ status, problem, onPair, onChange, fillAction }: NoticeProps) 
   );
 }
 
-type RowProps = { login: Login; icon?: string; onPair: () => void; onUsed: () => void; onHide: () => void; onRename: (name: string) => void; fillAction: ActionPanel.Props["children"] };
+type RowProps = { login: Login; icon?: string; onPair: () => void; onUsed: () => void; onGone: () => void; onHide: () => void; onRename: (name: string) => void; fillAction: ActionPanel.Props["children"] };
 
-function Row({ login, icon, onPair, onUsed, onHide, onRename, fillAction }: RowProps) {
+function Row({ login, icon, onPair, onUsed, onGone, onHide, onRename, fillAction }: RowProps) {
   const title = login.name ?? login.title;
   const name = login.username ? `${title} (${login.username})` : title;
 
@@ -246,6 +247,7 @@ function Row({ login, icon, onPair, onUsed, onHide, onRename, fillAction }: RowP
     } catch (e) {
       toast.style = Toast.Style.Failure;
       toast.title = explain(e);
+      if ((e as Error).message === "gone") onGone();
       if ((e as Error).message === "unpaired") {
         toast.primaryAction = { title: "Pair", onAction: onPair };
       }

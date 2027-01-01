@@ -229,14 +229,18 @@ function saveIndex(logins) {
   fs.renameSync(`${INDEX}.new`, INDEX);
 }
 
-// Asks Apple which logins a site has and adds the ones the index lacks. Names only.
+// Asks Apple which logins a site has, adds the ones the index lacks and drops the ones Apple no longer has. Names only.
+// An error is thrown before anything is dropped. Only logins of exactly this site can go: Apple was not asked about others.
 async function learn(url) {
-  const found = (await askApple(listQuery(url), 15_000)).filter((e) => typeof e.USR === "string" && e.sites?.length);
-  if (!found.length) return { keys: [], added: 0 };
+  const answer = await askApple(listQuery(url), 15_000);
+  const found = answer.filter((e) => typeof e.USR === "string" && e.sites?.length);
+  const gone = (l) => l.site === url && !answer.some((e) => e.USR === l.username);
   const has = (l, e) => l.username === e.USR && e.sites.some((s) => plain(s) === plain(l.site));
   let codes = null;
   if (found.some((e) => !loadIndex().some((l) => has(l, e)))) codes = await askApple(hasCodeQuery(url), 15_000).catch(() => null);
-  const index = loadIndex();
+  const old = loadIndex();
+  const dropped = old.filter(gone).map(keyOf);
+  const index = old.filter((l) => !gone(l));
   const before = index.length;
   const keys = found.flatMap((e) => {
     const mine = index.filter((l) => has(l, e));
@@ -246,8 +250,14 @@ async function learn(url) {
     index.push(login);
     return [keyOf(login)];
   });
-  if (index.length > before) saveIndex(index);
-  return { keys, added: index.length - before };
+  if (index.length > before || dropped.length) saveIndex(index);
+  return { keys, added: index.length - before, dropped };
+}
+
+// Apple gave no password or code. If that is because the login was deleted, it leaves the index too.
+async function notFound(url, username) {
+  const { dropped } = await learn(url).catch(() => ({ dropped: [] }));
+  throw new Error(dropped.includes(keyOf({ site: url, username })) ? "gone" : "not found");
 }
 
 // The sites Brave has in its history or icon store, most visited first. Read on this Mac, only to ask Apple about each.
@@ -277,12 +287,16 @@ let fill = null;
 async function runFill(limit) {
   const began = Date.now();
   try {
-    const sites = (await braveSites()).slice(0, limit);
+    // The index's own sites too, so that deleted logins are noticed.
+    const own = loadIndex().map((l) => l.site).filter((s) => SITE.test(s));
+    const sites = [...new Set([...(await braveSites()).slice(0, limit), ...own])];
     fill.total = sites.length;
     let failed = 0;
     for (const site of sites) {
       try {
-        fill.added += (await learn(site)).added;
+        const { added, dropped } = await learn(site);
+        fill.added += added;
+        fill.dropped += dropped.length;
         failed = 0;
       } catch (e) {
         // Never push on against a session that is gone or a helper that stopped answering.
@@ -294,11 +308,11 @@ async function runFill(limit) {
     fill.error = e.message;
   }
   fill.running = false;
-  log(`fill: asked ${fill.done} of ${fill.total} sites in ${Math.round((Date.now() - began) / 1000)} s, added ${fill.added}`,
+  log(`fill: asked ${fill.done} of ${fill.total} sites in ${Math.round((Date.now() - began) / 1000)} s, added ${fill.added}, dropped ${fill.dropped}`,
     fill.error ? `- stopped: ${fill.error}` : "");
 }
 
-const SITE = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i;
+const SITE = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/i;
 const checkSite = (url) => {
   if (typeof url !== "string" || !SITE.test(url)) throw new Error("not a site");
   return url;
@@ -359,14 +373,14 @@ const commands = {
     if (s.status !== "ready") throw new Error("wrong PIN");
     return { ok: true };
   },
-  // Adds what Apple has for this site to the index, and returns the index keys it matched.
+  // Brings the index up to date for this site, and returns the index keys it matched.
   learn: ({ url }) => learn(checkSite(url)),
   // Starts asking Apple about Brave's sites, and returns at once. `status` shows how far it is.
   async fill({ limit }) {
     if (fill?.running) return fill;
     const { status: now } = await status();
     if (now !== "ready") throw new Error(now);
-    fill = { running: true, done: 0, total: 0, added: 0 };
+    fill = { running: true, done: 0, total: 0, added: 0, dropped: 0 };
     runFill(Number.isInteger(limit) && limit > 0 ? limit : Infinity);
     return fill;
   },
@@ -382,14 +396,14 @@ const commands = {
     const same = (site) => site.replace(/^www\./, "") === url.replace(/^www\./, "");
     const exact = match.filter((e) => e.sites?.some(same));
     const [login, ...others] = exact.length ? exact : match;
-    if (!login) throw new Error("not found");
+    if (!login) return notFound(url, username);
     if (others.some((e) => e.PWD !== login.PWD)) throw new Error("more than one password matches");
     return { password: login.PWD };
   },
   async code({ url, username }) {
     const found = await askApple(codeQuery(checkSite(url), checkName(username)), SECRET_WAIT + 5000);
     const login = found.find((e) => e.username === username && e.code);
-    if (!login) throw new Error("not found");
+    if (!login) return notFound(url, username);
     return { code: String(login.code) };
   },
 };

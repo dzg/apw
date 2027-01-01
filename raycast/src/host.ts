@@ -9,7 +9,7 @@ const PLIST = join(homedir(), ".apw-next/com.zeev.apw-next.plist");
 const JOB = `gui/${userInfo().uid}/com.zeev.apw-next`;
 
 export type HostStatus = "ready" | "unpaired" | "pairing" | "busy" | "starting" | "down" | "error";
-export type Fill = { running: boolean; done: number; total: number; added: number; error?: string };
+export type Fill = { running: boolean; done: number; total: number; added: number; dropped: number; error?: string };
 export type State = { status: HostStatus; fill?: Fill };
 
 function ask<T>(message: Record<string, string>, timeout: number): Promise<T> {
@@ -46,7 +46,7 @@ export async function hostState(): Promise<State> {
   }
 }
 
-/** Adds the logins Apple has for a site to the list, and returns the keys of all it matched. */
+/** Brings the list up to date for a site, and returns the keys of all it matched. */
 export const learn = async (url: string) => (await ask<{ keys: string[] }>({ cmd: "learn", url }, 40_000)).keys;
 /** Opens Apple's Passwords app, searching for this site. */
 export const openInPasswords = (url: string) => ask<{ ok: true }>({ cmd: "open", url }, 10_000);
@@ -79,6 +79,7 @@ export function explain(error: unknown): string {
     down: "The password host is not running",
     busy: "Apple Passwords is busy",
     starting: "The password host is still starting",
+    gone: "Deleted in Apple Passwords, so it left this list",
     "not found": "Apple Passwords has nothing for this login",
   };
   return known[message] ?? message;

@@ -24,12 +24,15 @@ Newest first. This repo is a PUBLIC fork: nothing personal in here.
   - Proven with a real pairing from the Raycast form (host running with the updater switch): the full fill asked about all 1,620
     sites in 10 s with no failure, and the session stayed paired. 628 logins on 406 sites, 27 with a one-time code, no duplicates.
   - Proven by Ze'ev: a real password pasted, and it does not show in Raycast's Clipboard History.
-  - Several logins on one site stay together: the last one used on top, the rest by how often used. Counts are in
-    `~/.apw-next/usage.json` (0600), written by the extension on every paste or copy of a password or code.
+  - Order, as Ze'ev asked ("any given search should 'remember' what was chosen for it, just like raycast in general"): what was
+    chosen for this very search first (`~/.apw-next/picks.json`), then the last used, then the most used (`usage.json`). Both 0600.
   - Proven by Ze'ev: one wrong PIN is refused and not reported as paired.
   - Pairing is a list, not a form, so the PIN goes in the top bar and plain Enter sends it; no PIN field without a PIN waiting.
   - Proven by Ze'ev: the PIN flow, Rename and Hide.
-  - Gaps: logins deleted in Apple Passwords stay in the list (nothing tells us); the list has 628 logins while the Passwords app counts
+  - Deleted logins leave the index when Apple answers for exactly their site without that username: on use, on a visit, on a fill (which
+    also asks about the index's own sites). An error never drops anything. Dry run on the real list: only 2, both really deleted.
+  - Sites with a port (11 logins) were refused by the host and could not paste; now allowed, still to check with Apple.
+  - Gaps: the list has 628 logins while the Passwords app counts
     2,081 items, of which 331 Wi-Fi and 100 passkeys.
   - Still to try: a one-time code, This Site. Then a permanent install of the host.
   - Hide (Ctrl+X, with Undo) only hides a login here; keys in `~/.apw-next/hidden.json`. Show Hidden Logins lists them, to bring
