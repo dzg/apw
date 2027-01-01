@@ -2,12 +2,13 @@ import { Action, ActionPanel, Clipboard, closeMainWindow, Color, Icon, List, ope
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { currentSite } from "./current-site";
 import { cachedIcons, findIcons } from "./favicons";
+import { Hidden } from "./hidden";
 import { explain, Fill, fillFromBrave, getCode, getPassword, HostStatus, hostState, learn, openInPasswords, startHost } from "./host";
 import { letterIcon } from "./letter-icon";
 import { keyOf, loadLogins, Login, personal, plain, search } from "./logins";
 import { usePairing } from "./pair";
 import { Rename } from "./rename";
-import { loadNames, loadRemoved, saveNames, saveRemoved } from "./store";
+import { loadHidden, loadNames, saveHidden, saveNames } from "./store";
 import { loadUsage, recordUse, sortByUse } from "./usage";
 
 const ROWS = 200;
@@ -25,9 +26,9 @@ const NOTICE = {
 
 export default function Command() {
   const [all, setLogins] = useState(loadLogins);
-  const [removed, setRemoved] = useState(loadRemoved);
+  const [hiddenKeys, setHiddenKeys] = useState(loadHidden);
   const [names, setNames] = useState(loadNames);
-  const logins = useMemo(() => personal(all, removed, names), [all, removed, names]);
+  const { shown: logins, hidden } = useMemo(() => personal(all, hiddenKeys, names), [all, hiddenKeys, names]);
   const [usage, setUsage] = useState(loadUsage);
   const [text, setText] = useState("");
   const [status, setStatus] = useState<HostStatus>();
@@ -115,18 +116,20 @@ export default function Command() {
     }
     await refresh();
   };
-  const restore = async (key?: string) => {
-    setRemoved(saveRemoved(key ? loadRemoved().filter((k) => k !== key) : []));
-    await showToast({ style: Toast.Style.Success, title: key ? "Login is back in the list" : "Removed logins are back" });
-  };
-  const remove = async (login: Login) => {
-    const key = keyOf(login);
-    setRemoved(saveRemoved([...loadRemoved(), key]));
+  const show = (keys: string[]) => setHiddenKeys(saveHidden(loadHidden().filter((k) => !keys.includes(k))));
+  const hide = async (login: Login) => {
+    setHiddenKeys(saveHidden([...loadHidden(), keyOf(login)]));
     await showToast({
       style: Toast.Style.Success,
-      title: "Removed from this list",
+      title: "Hidden from this list",
       message: "Still in Apple Passwords",
-      primaryAction: { title: "Undo", onAction: () => restore(key) },
+      primaryAction: {
+        title: "Undo",
+        onAction: (toast) => {
+          show([keyOf(login)]);
+          toast.hide();
+        },
+      },
     });
   };
   const rename = (login: Login, name: string) => {
@@ -136,13 +139,17 @@ export default function Command() {
   const fillAction = (
     <ActionPanel.Section>
       <Action title="Add Logins for Sites in Brave" icon={Icon.Download} onAction={startFill} />
-      {removed.length > 0 && (
-        <Action title={`Restore Removed Logins (${removed.length})`} icon={Icon.Undo} onAction={() => restore()} />
+      {hidden.length > 0 && (
+        <Action.Push
+          title={`Show Hidden Logins (${hidden.length})`}
+          icon={Icon.Eye}
+          target={<Hidden logins={hidden} icons={icons} onShow={show} />}
+        />
       )}
     </ActionPanel.Section>
   );
   const row = (l: Login) => (
-    <Row key={keyOf(l)} login={l} icon={icons[plain(l.site)]} onPair={pair} onUsed={() => setUsage(recordUse(l))} onRemove={() => remove(l)} onRename={(name) => rename(l, name)} fillAction={fillAction} />
+    <Row key={keyOf(l)} login={l} icon={icons[plain(l.site)]} onPair={pair} onUsed={() => setUsage(recordUse(l))} onHide={() => hide(l)} onRename={(name) => rename(l, name)} fillAction={fillAction} />
   );
   const notice = status && status !== "ready" ? status : undefined;
 
@@ -223,9 +230,9 @@ function Notice({ status, problem, onPair, onChange, fillAction }: NoticeProps) 
   );
 }
 
-type RowProps = { login: Login; icon?: string; onPair: () => void; onUsed: () => void; onRemove: () => void; onRename: (name: string) => void; fillAction: ActionPanel.Props["children"] };
+type RowProps = { login: Login; icon?: string; onPair: () => void; onUsed: () => void; onHide: () => void; onRename: (name: string) => void; fillAction: ActionPanel.Props["children"] };
 
-function Row({ login, icon, onPair, onUsed, onRemove, onRename, fillAction }: RowProps) {
+function Row({ login, icon, onPair, onUsed, onHide, onRename, fillAction }: RowProps) {
   const title = login.name ?? login.title;
   const name = login.username ? `${title} (${login.username})` : title;
 
@@ -299,7 +306,7 @@ function Row({ login, icon, onPair, onUsed, onRemove, onRename, fillAction }: Ro
           <ActionPanel.Section>
             <Action.Push title="Rename" icon={Icon.Pencil} shortcut={{ modifiers: ["cmd"], key: "r" }} target={<Rename login={login} onRename={onRename} />} />
             <Action title="Open in Passwords" icon={Icon.AppWindow} shortcut={{ modifiers: ["cmd"], key: "o" }} onAction={openPasswords} />
-            <Action title="Remove from List" icon={Icon.MinusCircle} shortcut={{ modifiers: ["ctrl"], key: "x" }} onAction={onRemove} />
+            <Action title="Hide" icon={Icon.EyeDisabled} shortcut={{ modifiers: ["ctrl"], key: "x" }} onAction={onHide} />
           </ActionPanel.Section>
           {fillAction}
         </ActionPanel>

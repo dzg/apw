@@ -20,13 +20,13 @@ export function loadLogins(): Login[] {
   }
 }
 
-/** Leaves out removed logins and puts in the person's own names, in alphabetical order. */
-export function personal(logins: Login[], removed: string[], names: Record<string, string>): Login[] {
-  const gone = new Set(removed);
-  return logins
-    .filter((l) => !gone.has(keyOf(l)))
+/** Puts in the person's own names, in alphabetical order, and sets the hidden logins apart. */
+export function personal(logins: Login[], hidden: string[], names: Record<string, string>): { shown: Login[]; hidden: Login[] } {
+  const keys = new Set(hidden);
+  const named = logins
     .map((l) => ({ ...l, name: names[keyOf(l)] }))
     .sort((a, b) => (a.name ?? a.title).localeCompare(b.name ?? b.title, undefined, { sensitivity: "base" }));
+  return { shown: named.filter((l) => !keys.has(keyOf(l))), hidden: named.filter((l) => keys.has(keyOf(l))) };
 }
 
 /** Every typed word must appear somewhere. Names that start with the first word come first. */

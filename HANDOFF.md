@@ -28,8 +28,12 @@ Newest first. This repo is a PUBLIC fork: nothing personal in here.
     `~/.apw-next/usage.json` (0600), written by the extension on every paste or copy of a password or code.
   - Proven by Ze'ev: one wrong PIN is refused and not reported as paired.
   - Pairing is a list, not a form, so the PIN goes in the top bar and plain Enter sends it; no PIN field without a PIN waiting.
-  - Still to try: pairing again after the wrong PIN, a one-time code, This Site. Then a permanent install of the host.
-  - Remove from List (Ctrl+X, with Undo and Restore Removed Logins) only hides a login here; the keys are in `~/.apw-next/removed.json`.
+  - Proven by Ze'ev: the PIN flow, Rename and Hide.
+  - Gaps: logins deleted in Apple Passwords stay in the list (nothing tells us); the list has 628 logins while the Passwords app counts
+    2,081 items, of which 331 Wi-Fi and 100 passkeys.
+  - Still to try: a one-time code, This Site. Then a permanent install of the host.
+  - Hide (Ctrl+X, with Undo) only hides a login here; keys in `~/.apw-next/hidden.json`. Show Hidden Logins lists them, to bring
+    back one by one or all.
     Rename (Cmd+R) gives a login a name of one's own in this list, in `names.json`; search still finds the original name.
     Open in Passwords (Cmd+O) uses the extension's own `startPasswordsApp`, which searches for the site. Not tried yet: it needs a
     host restart, which ends the pairing, so do it together with the wrong-PIN test. Until then it only opens the app.

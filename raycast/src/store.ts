@@ -23,9 +23,9 @@ export function save<T>(file: string, value: T): T {
 }
 
 // Both are kept apart from the host's index, so filling it again doesn't undo them.
-/** Keys of logins taken out of this list. */
-export const loadRemoved = () => load<string[]>("removed.json", []);
-export const saveRemoved = (keys: string[]) => save("removed.json", [...new Set(keys)]);
+/** Keys of logins hidden from this list. */
+export const loadHidden = () => load<string[]>("hidden.json", []);
+export const saveHidden = (keys: string[]) => save("hidden.json", [...new Set(keys)]);
 /** The person's own names, by login key. */
 export const loadNames = () => load<Record<string, string>>("names.json", {});
 export const saveNames = (names: Record<string, string>) => save("names.json", names);
