@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, Form, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { cachedIcons, findIcons } from "./favicons";
 import { letterIcon } from "./letter-icon";
 import { HostStatus, Login, SAMPLE, SAMPLE_SITE, search } from "./logins";
 
@@ -9,11 +10,19 @@ const NOTICE = {
   down: { title: "The password host is not running", text: "Press Enter to start it", icon: Icon.ExclamationMark, color: Color.Red },
 };
 
+const SITES = SAMPLE.map((l) => l.site);
 const sample = (title: string) => showToast({ style: Toast.Style.Success, title, message: "Sample only" });
 
 export default function Command() {
   const [text, setText] = useState("");
   const [status, setStatus] = useState<HostStatus>("ready");
+  const [icons, setIcons] = useState(() => cachedIcons(SITES));
+  useEffect(() => {
+    // The list is already on screen with letters; icons fill in when found.
+    findIcons(SITES)
+      .then((more) => setIcons((old) => ({ ...old, ...more })))
+      .catch(console.error);
+  }, []);
   const found = search(SAMPLE, text);
   const here = found.filter((l) => l.site === SAMPLE_SITE);
   const rest = found.filter((l) => l.site !== SAMPLE_SITE);
@@ -36,10 +45,10 @@ export default function Command() {
       <List.EmptyView icon={Icon.MagnifyingGlass} title="No login found" description={`Nothing matches “${text}”`} />
       {status !== "ready" && <Notice status={status} />}
       <List.Section title="This Site" subtitle={SAMPLE_SITE}>
-        {here.map((l) => <Row key={`${l.site}/${l.username}`} login={l} />)}
+        {here.map((l) => <Row key={`${l.site}/${l.username}`} login={l} icon={icons[l.site]} />)}
       </List.Section>
       <List.Section title="All Logins" subtitle={String(rest.length)}>
-        {rest.map((l) => <Row key={`${l.site}/${l.username}`} login={l} />)}
+        {rest.map((l) => <Row key={`${l.site}/${l.username}`} login={l} icon={icons[l.site]} />)}
       </List.Section>
     </List>
   );
@@ -63,10 +72,10 @@ function Notice({ status }: { status: Exclude<HostStatus, "ready"> }) {
   );
 }
 
-function Row({ login }: { login: Login }) {
+function Row({ login, icon }: { login: Login; icon?: string }) {
   return (
     <List.Item
-      icon={letterIcon(login.title)}
+      icon={icon ?? letterIcon(login.title)}
       title={login.title}
       subtitle={login.username}
       accessories={[...(login.code ? [{ icon: Icon.Clock, tooltip: "Has a one-time code" }] : []), { text: login.site }]}

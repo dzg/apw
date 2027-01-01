@@ -11,6 +11,10 @@ Newest first. This repo is a PUBLIC fork: nothing personal in here.
 - The new host (`com.zeev.apw-next`) was not touched.
 - Decided by Ze'ev: the host keeps its private Chrome copy, not Brave.
 - Search screen: the crash on opening is fixed and it has its own icon (three keys). The look still waits for an OK.
+- Site icons (`raycast/src/favicons.ts`): copied from the icon stores Brave keeps on disk, read-only, only for the sites in the
+  list, cached in `~/.apw-next/icons` (0600). No network. Sites without one get a letter tile (`letter-icon.ts`).
+- Before publishing, asked by Ze'ev: people without Brave. Plan: also read Chrome and other Chromium browsers (expected to be the
+  same format, not tested), with a setting to choose. Firefox needs its own reader. Safari would need Full Disk Access.
 
 ## 2026-12-31, evening: updater fix, and what Brave allows
 
