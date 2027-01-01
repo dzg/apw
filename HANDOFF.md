@@ -2,6 +2,28 @@
 
 Newest first. This repo is a PUBLIC fork: nothing personal in here.
 
+## 2026-12-31, evening: updater fix, and what Brave allows
+
+Google's updater (fixed)
+- The first starts of the private Chrome ran its bundled GoogleUpdater, which installed itself for the user and registered the
+  copy as `com.google.chrome`. macOS blocked its first update attempt ("node was prevented from modifying apps"). A later hourly
+  run got through and changed the copy on disk from 158 to 159.
+- Fix: `--disable-updater-scheduler`. In Chromium's `chrome_browser_main.cc` it skips `SchedulePeriodicTasks`, whose first run
+  (about 19 s after start) installs and registers the updater. Checked on Chrome 158: no new updater log lines and no updater
+  51 s after a fresh start with none installed. The app bundle is not edited.
+- Cleanup: the log showed no per-user updater existed before the test. `ksadmin --delete` exits 0 but does nothing. What works:
+  re-register the product with an existence path that is missing, then start the wake job. The updater drops the app and
+  uninstalls itself with its LaunchAgents. `updater.log`, a small `prefs.json` and a dangling `Current` link remain, harmless.
+- The system-wide updater in `/Library` was not touched. Its hourly job is not loaded and it last ran on 2026-12-11, before this
+  work, so the normal Chrome may not be updating by itself. Not investigated. The private copy follows the normal Chrome's version.
+- Not yet checked: pairing with the new switch (needs a PIN).
+
+Brave as the host browser
+- Brave has Chromium's block on remote debugging of the normal profile, and Apple's extension has no external message listener.
+  Left: Brave's own remote-debugging setting (the host could then control the whole browser; not tried), or an edited copy of
+  Apple's extension. Neither Passwords.app nor Safari offers scripting access to logins.
+- The private Chrome uses about 250 MB (sum of process footprints).
+
 ## 2026-12-31: proof of the background host (branch `rewrite/host-proof`, `host/host.mjs`)
 
 Scope agreed: prove the host only. No search screen yet, no import of logins yet. The old apw stays as it is until
@@ -34,4 +56,4 @@ Not tested
 Running it: temporary launchd job `com.zeev.apw-next`, plist and log in `~/.apw-next`, gone after logout.
 Stop it: `launchctl bootout gui/$(id -u)/com.zeev.apw-next`
 
-Open choice: private Chrome copy (recommended) or Brave.
+Open choice: private Chrome copy (recommended) or Brave. Asked on 2026-12-31, not decided yet.

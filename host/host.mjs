@@ -42,6 +42,9 @@ class Browser {
       "--no-first-run",
       "--no-default-browser-check",
       "--disable-background-timer-throttling",
+      // Without this, Chrome installs GoogleUpdater for this user after about 19 s and registers this private copy
+      // with it as the user's Chrome. It gates SchedulePeriodicTasks in Chromium's chrome_browser_main.cc.
+      "--disable-updater-scheduler",
     ], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
     this.exited = new Promise((resolve) => {
       const end = (why) => {
@@ -139,7 +142,9 @@ function syncExtension() {
   return src.v;
 }
 
-// APFS clone (no extra disk space), so the real Chrome still opens normally and its updater can't pull the rug.
+// APFS clone (no extra disk space), so the real Chrome still opens normally. Google's system updater only knows the copy
+// in /Applications; the clone stays out of its reach only because start() passes --disable-updater-scheduler.
+// A clone that no longer matches the installed Chrome is replaced here.
 function syncChrome() {
   const plist = (app) => { try { return fs.readFileSync(path.join(app, "Contents/Info.plist")); } catch { return null; } };
   const want = plist(CHROME);
