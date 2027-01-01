@@ -9,6 +9,8 @@ Newest first. This repo is a PUBLIC fork: nothing personal in here.
 - At Ze'ev's word the job was booted out and disabled, so it does not start at login. Its plist, binary and data are kept.
   Undo: `launchctl enable gui/$(id -u)/com.zeev.apw`, then `launchctl bootstrap` with the plist in `~/Library/LaunchAgents`.
 - The new host (`com.zeev.apw-next`) was not touched.
+- Decided by Ze'ev: the host keeps its private Chrome copy, not Brave.
+- Search screen: the crash on opening is fixed and it has its own icon (three keys). The look still waits for an OK.
 
 ## 2026-12-31, evening: updater fix, and what Brave allows
 
@@ -28,7 +30,7 @@ Google's updater (fixed)
 
 Search screen (`raycast/`, sample data only, waiting for an OK on the look)
 - One command, Search Passwords. Invented logins, actions only show a toast, and a dropdown previews each host state.
-- Load it with `npx ray develop` in `raycast/`. It type-checks and Raycast loads it; nobody has looked at it yet.
+- Load it with `npx ray develop` in `raycast/`. It type-checks and Raycast loads it.
 - Letter icons are drawn locally: fetching site icons would tell an icon service which sites have logins.
 
 Brave as the host browser
