@@ -2,6 +2,33 @@
 
 Newest first. This repo is a PUBLIC fork: nothing personal in here.
 
+## 2027-01-01: Raycast Store, go or no-go: NO-GO as a separate extension (nothing packaged, no PR, no fork)
+
+Ze'ev's words: "start an agent to publish this to raycast, do the pr, give it a good name, follow up on greptile etc. handle it!"
+Stopped at the rules check. Waiting for his choice between the options below.
+
+- Blocker, duplicates. https://manual.raycast.com/extensions-guidelines lists under "Reasons to be rejected": "There is an extension
+  on our Store providing very similar value." The store has https://www.raycast.com/bendews/apple-passwords (working, last changed
+  2026-11-04, built on apw) and https://www.raycast.com/alec-harmon/apple-passwords (reported broken).
+  Precedent: https://github.com/raycast/extensions/pull/29876. The reviewer told Ben Dews to replace the older extension instead of
+  adding a second one, although the older one did not work.
+- The way round it: the developer docs allow a new extension when the changes "would be significant and might break other people's
+  workflows", after checking with the author. They also say: "We cannot merge significant contributions without the author's sign-off."
+  https://developers.raycast.com/basics/prepare-an-extension-for-store
+- Keychain: "Extensions requesting Keychain Access will be rejected due to security concerns." Probably not a blocker: both extensions
+  above read Apple Passwords through Apple's browser helper and were approved. No reviewer discussed this rule in those PRs.
+- Host: no rule found against a background job. The docs say to avoid asking users for extra downloads and to automate setup, and
+  bundled binaries need traceable sources. apw was accepted as a separate Homebrew install. Ours has no installer for other people yet,
+  and cloning Chrome and reading browser history would be new to the reviewers. Apple's and Google's terms were not checked.
+- License: the store wants MIT; raycast/package.json says GPL-3.0, like apw.
+- `author: zeev` is a real Raycast account (profile name matches).
+- Overlap with Ben's extension: search, paste, one-time codes, current site, local index of logins seen so far, PIN screen. He also has
+  saving passwords. Only ours: filling the list from browser history and bookmarks, word search with site endings, memory per search,
+  hide, rename, and a private Chrome copy so the normal browser stays usable (https://github.com/bendews/apw/pull/83 proposes that too).
+- Options: (1) ask Ben whether he wants this in his extension or agrees to a separate one; (2) small PRs to his extension;
+  (3) no store, install from GitHub.
+- Not checked, as it was not needed yet: whether `npm run publish` clones raycast/extensions behind the scenes.
+
 ## 2027-01-01: old apw daemon stopped
 
 - macOS asked to let "apw" administer the computer. That was the old daemon (`com.zeev.apw`), which ran the normal Chrome
