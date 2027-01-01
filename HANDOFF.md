@@ -35,7 +35,7 @@ Newest first. This repo is a PUBLIC fork: nothing personal in here.
   - Sites with a port (11 logins) were refused by the host and could not paste; now allowed, and Apple answers for all 11.
   - Gaps: the list has 628 logins while the Passwords app counts
     2,081 items, of which 331 Wi-Fi and 100 passkeys.
-  - Still to try: a one-time code, This Site. Then a permanent install of the host.
+  - Still to try: a one-time code, This Site.
   - Hide (Ctrl+X, with Undo) only hides a login here; keys in `~/.apw-next/hidden.json`. Show Hidden Logins lists them, to bring
     back one by one or all.
     Rename (Cmd+R) gives a login a name of one's own in this list, in `names.json`; search still finds the original name.
@@ -103,7 +103,9 @@ Proven by hand
 Not tested
 - A wrong PIN. A reboot or logout always needs a new PIN (the key lives only in memory).
 
-Running it: temporary launchd job `com.zeev.apw-next`, plist and log in `~/.apw-next`, gone after logout.
+Running it: launchd job `com.zeev.apw-next`, starting at login (`~/Library/LaunchAgents`), from the copy `~/.apw-next/host.mjs`. After a
+change to `host/host.mjs`: `node host/host.mjs install`, then a restart of the job (ends the pairing). Installed 2027-01-01 while a host
+from the repository was running; the first start at a real login is still to be seen.
 Stop it: `launchctl bootout gui/$(id -u)/com.zeev.apw-next`
 
 Open choice: private Chrome copy (recommended) or Brave. Asked on 2026-12-31, not decided yet.

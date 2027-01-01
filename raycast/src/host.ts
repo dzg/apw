@@ -5,7 +5,7 @@ import { homedir, userInfo } from "os";
 import { join } from "path";
 
 const SOCKET = join(homedir(), ".apw-next/host.sock");
-const PLIST = join(homedir(), ".apw-next/com.zeev.apw-next.plist");
+const PLIST = join(homedir(), "Library/LaunchAgents/com.zeev.apw-next.plist");
 const JOB = `gui/${userInfo().uid}/com.zeev.apw-next`;
 
 export type HostStatus = "ready" | "unpaired" | "pairing" | "busy" | "starting" | "down" | "error";

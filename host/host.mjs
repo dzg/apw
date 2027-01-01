@@ -4,12 +4,14 @@
 //   node host/host.mjs status     down | starting | unpaired | pairing | ready
 //   node host/host.mjs pair       show Apple's PIN window, ask for the PIN, check it really worked
 //   node host/host.mjs fill [n]   build the index from the sites in Brave, or only its n most visited
+//   node host/host.mjs install    copy the host to ~/.apw-next and start that copy at every login
 import { spawn, execFile, execFileSync } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const DATA = path.join(os.homedir(), ".apw-next");
 const SOCK = path.join(DATA, "host.sock");
@@ -508,12 +510,43 @@ async function pair() {
   }
 }
 
+// A copy, so that changing branches or moving the repository can't stop it. Run it again after changing this file.
+// It does not touch a host that is running, because a restart ends the pairing.
+function install() {
+  const label = "com.zeev.apw-next";
+  const own = path.join(DATA, "host.mjs");
+  const logFile = path.join(DATA, "host.log");
+  const agents = path.join(os.homedir(), "Library/LaunchAgents");
+  // Homebrew's link, not process.execPath: that names one version and is gone after an upgrade.
+  const node = ["/opt/homebrew/bin/node", "/usr/local/bin/node"].find((f) => fs.existsSync(f)) ?? process.execPath;
+  fs.mkdirSync(DATA, { recursive: true, mode: 0o700 });
+  fs.mkdirSync(agents, { recursive: true });
+  const self = fileURLToPath(import.meta.url);
+  if (self !== own) {
+    fs.copyFileSync(self, `${own}.new`);
+    fs.renameSync(`${own}.new`, own);
+  }
+  const text = (s) => `<string>${s.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</string>`;
+  fs.writeFileSync(path.join(agents, `${label}.plist`), `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key>${text(label)}
+<key>ProgramArguments</key><array>${text(node)}${text(own)}</array>
+<key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>5</integer>
+<key>StandardOutPath</key>${text(logFile)}
+<key>StandardErrorPath</key>${text(logFile)}
+</dict></plist>
+`, { mode: 0o644 });
+  console.log("Installed. It starts at the next login; a host that is running now was left alone.");
+}
+
 const mode = process.argv[2] ?? "run";
 try {
   if (mode === "run") await run();
   else if (mode === "status") console.log(JSON.stringify(await ask({ cmd: "status" })));
   else if (mode === "pair") await pair();
   else if (mode === "fill") console.log(JSON.stringify(await ask({ cmd: "fill", limit: Number(process.argv[3]) || undefined })));
+  else if (mode === "install") install();
   else throw new Error(`unknown command ${mode}`);
 } catch (e) {
   console.error(e.message);
