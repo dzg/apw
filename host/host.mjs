@@ -116,7 +116,7 @@ class Browser {
     const r = await this.#send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true },
       this.#session, timeout);
     if (r.exceptionDetails) {
-      throw new Error(r.exceptionDetails.exception?.description?.split("\n")[0] ?? r.exceptionDetails.text);
+      throw new Error(r.exceptionDetails.exception?.description?.split("\n")[0].replace(/^Error: /, "") ?? r.exceptionDetails.text);
     }
     return r.result.value;
   }
@@ -166,15 +166,17 @@ const WATCH = `(() => {
 const STATE = `({ state: g_theState, watched: !!self.hostWatch, helperGone: !!self.hostWatch?.helperGone })`;
 
 // Sends one encrypted query through Apple's session and waits for the matching reply.
-const query = (cmd, qid, body, extra = {}) => `(async () => {
+// The reply must be for the same site: a late answer to an earlier question is never taken for this one.
+const query = (cmd, qid, body, extra = {}, timeout = 10_000) => `(async () => {
   if (g_theState !== ContextState.SessionKeySet) throw new Error("unpaired");
   const port = g_nativeAppPort;
   return await new Promise((resolve, reject) => {
     const finish = (f, v) => { clearTimeout(t); port.onMessage.removeListener(on); f(v); };
-    const t = setTimeout(() => finish(reject, new Error("no reply from Apple's helper")), 10000);
+    const t = setTimeout(() => finish(reject, new Error("no reply from Apple's helper")), ${timeout});
     const on = (m) => {
       if (m.cmd !== ${cmd}) return;
-      try { finish(resolve, JSON.parse(g_secretSession.parseSMSG(m.payload.SMSG))); } catch (e) { finish(reject, e); }
+      if (m.url && ${JSON.stringify(extra.url ?? null)} && m.url !== ${JSON.stringify(extra.url ?? null)}) return;
+      try { finish(resolve, JSON.parse(g_secretSession.parseSMSG(m.payload.SMSG))); } catch { finish(reject, new Error("unreadable reply")); }
     };
     port.onMessage.addListener(on);
     port.postMessage({ cmd: ${cmd}, tabId: 1, frameId: 1, ...${JSON.stringify(extra)},
@@ -182,7 +184,36 @@ const query = (cmd, qid, body, extra = {}) => `(async () => {
         SMSG: g_secretSession.createSMSG(${JSON.stringify(JSON.stringify(body))}) }) });
   });
 })()`;
+// macOS may ask for Touch ID before it hands over a secret, so those two wait longer.
+const SECRET_WAIT = 60_000;
 const listQuery = (url) => query(4, "CmdGetLoginNames4URL", { ACT: 5, URL: url }, { url });
+const passwordQuery = (url, username) =>
+  query(5, "CmdGetPassword4LoginName", { ACT: 2, URL: url, USR: username }, { url }, SECRET_WAIT);
+const codeQuery = (url, username) => query(17, "CmdDidFillOneTimeCode",
+  { ACT: 2, TYPE: "oneTimeCodes", frameURLs: [`https://${url}`], ...(username && { username }) }, {}, SECRET_WAIT);
+
+// Apple's replies carry no request number, so only one question is open at a time.
+let queue = Promise.resolve();
+function askApple(expression, timeout) {
+  const turn = queue.then(async () => entries(await browser.eval(expression, timeout)));
+  queue = turn.catch(() => {});
+  return turn;
+}
+
+function entries(reply) {
+  if (reply?.STATUS === 3) return [];
+  if (reply?.STATUS !== 0) throw new Error(`Apple's helper answered with status ${reply?.STATUS}`);
+  return reply.Entries ?? Object.keys(reply).filter((k) => k.startsWith("Entry_")).map((k) => reply[k]);
+}
+
+const checkSite = (url) => {
+  if (typeof url !== "string" || !/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(url)) throw new Error("not a site");
+  return url;
+};
+const checkName = (name) => {
+  if (typeof name !== "string") throw new Error("no username given");
+  return name;
+};
 
 let browser = null;
 let phase = "starting";
@@ -231,10 +262,31 @@ const commands = {
     if ((await status()).state !== "MSG1Set") throw new Error("no PIN is waiting; start pairing again");
     await browser.eval(`PINSet(${JSON.stringify(pin)})`);
     const s = await waitFor((s) => s.state === "SessionKeySet" || s.state === "NotInSession", 8000);
-    if (s?.status !== "ready") throw new Error("wrong PIN");
+    if (!s) throw new Error("no answer about the PIN");
+    if (s.status !== "ready") throw new Error("wrong PIN");
     return { ok: true };
   },
-  list: ({ url }) => browser.eval(listQuery(url)),
+  async list({ url }) {
+    const found = await askApple(listQuery(checkSite(url)), 15_000);
+    return found.map((e) => ({ username: e.USR, sites: e.sites ?? [], title: e.customTitle || undefined }));
+  },
+  // The password or code of exactly this username, or an error. Never another login's.
+  async password({ url, username }) {
+    const found = await askApple(passwordQuery(checkSite(url), checkName(username)), SECRET_WAIT + 5000);
+    const match = found.filter((e) => e.USR === username && typeof e.PWD === "string" && e.PWD && e.PWD !== "Not Included");
+    const same = (site) => site.replace(/^www\./, "") === url.replace(/^www\./, "");
+    const exact = match.filter((e) => e.sites?.some(same));
+    const [login, ...others] = exact.length ? exact : match;
+    if (!login) throw new Error("not found");
+    if (others.some((e) => e.PWD !== login.PWD)) throw new Error("more than one password matches");
+    return { password: login.PWD };
+  },
+  async code({ url, username }) {
+    const found = await askApple(codeQuery(checkSite(url), checkName(username)), SECRET_WAIT + 5000);
+    const login = found.find((e) => e.username === username && e.code);
+    if (!login) throw new Error("not found");
+    return { code: String(login.code) };
+  },
 };
 
 // ---------- Host ----------
@@ -334,8 +386,7 @@ async function pair() {
     console.log(start.already ? "Already paired." : "Paired, and Apple's session confirms it.");
     const site = (await rl.question("A site you have a login for (e.g. google.com): ")).trim();
     const r = await ask({ cmd: "list", url: site });
-    const n = Array.isArray(r.Entries) ? r.Entries.length : Object.keys(r).filter((k) => k.startsWith("Entry_")).length;
-    console.log(`Lookup works: ${n} login(s) for ${site}.`);
+    console.log(`Lookup works: ${r.length} login(s) for ${site}.`);
   } finally {
     rl.close();
   }

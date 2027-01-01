@@ -1,23 +1,37 @@
-export type Login = { site: string; title: string; username: string; code?: boolean };
-export type HostStatus = "ready" | "unpaired" | "busy" | "down";
+import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "fs";
+import { homedir } from "os";
+import { join } from "path";
 
-// Invented logins, for agreeing on the look only.
-export const SAMPLE_SITE = "github.com";
-export const SAMPLE: Login[] = [
-  { site: "github.com", title: "GitHub", username: "sam.rivers", code: true },
-  { site: "github.com", title: "GitHub (work)", username: "sam@example.com", code: true },
-  { site: "amazon.com", title: "Amazon", username: "sam@example.com", code: true },
-  { site: "americanairlines.com", title: "American Airlines", username: "SRIVERS88" },
-  { site: "apple.com", title: "Apple", username: "sam@example.com" },
-  { site: "bankofexample.com", title: "Bank of Example", username: "samrivers", code: true },
-  { site: "dropbox.com", title: "Dropbox", username: "sam@example.com" },
-  { site: "accounts.google.com", title: "Google", username: "sam.rivers@example.com", code: true },
-  { site: "accounts.google.com", title: "Google", username: "family@example.com" },
-  { site: "netflix.com", title: "Netflix", username: "family@example.com" },
-  { site: "nytimes.com", title: "The New York Times", username: "sam@example.com" },
-  { site: "192.168.1.1", title: "Router", username: "admin" },
-  { site: "spotify.com", title: "Spotify", username: "samrivers" },
-];
+/** `code`: true or false from the import, undefined when nobody has checked. Passwords are never stored. */
+export type Login = { site: string; title: string; username: string; code?: boolean };
+
+const FOLDER = join(homedir(), ".apw-next");
+const INDEX = join(FOLDER, "index.json");
+
+export const plain = (site: string) => site.toLowerCase().replace(/^www\./, "");
+export const keyOf = (login: Login) => `${plain(login.site)}/${login.username}`;
+
+export function loadLogins(): Login[] {
+  try {
+    return JSON.parse(readFileSync(INDEX, "utf8")).logins;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw new Error("The list of logins can't be read");
+  }
+}
+
+export function saveLogins(logins: Login[]): Login[] {
+  // Only these four fields, whatever the caller passes.
+  const clean = [...new Map(logins.map((l) => [keyOf(l), l])).values()]
+    .map(({ site, title, username, code }) => ({ site, title, username, code }))
+    .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) || a.username.localeCompare(b.username));
+  mkdirSync(FOLDER, { recursive: true, mode: 0o700 });
+  const draft = `${INDEX}.${process.pid}`;
+  writeFileSync(draft, JSON.stringify({ version: 1, logins: clean }), { mode: 0o600 });
+  chmodSync(draft, 0o600);
+  renameSync(draft, INDEX);
+  return clean;
+}
 
 /** Every typed word must appear somewhere. Names that start with the first word come first. */
 export function search(logins: Login[], text: string): Login[] {

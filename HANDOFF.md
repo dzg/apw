@@ -10,9 +10,19 @@ Newest first. This repo is a PUBLIC fork: nothing personal in here.
   Undo: `launchctl enable gui/$(id -u)/com.zeev.apw`, then `launchctl bootstrap` with the plist in `~/Library/LaunchAgents`.
 - The new host (`com.zeev.apw-next`) was not touched.
 - Decided by Ze'ev: the host keeps its private Chrome copy, not Brave.
-- Search screen: the crash on opening is fixed and it has its own icon (three keys). The look still waits for an OK.
+- Search screen: the crash on opening is fixed and it has its own icon (three keys). The look is approved.
 - Site icons (`raycast/src/favicons.ts`): copied from the icon stores Brave keeps on disk, read-only, only for the sites in the
   list, cached in `~/.apw-next/icons` (0600). No network. Sites without one get a letter tile (`letter-icon.ts`).
+- Built the same day, NOT yet tried with real data or a real pairing:
+  - Host: `list` (names only), `password` (helper command 5) and `code` (17). One question at a time, replies matched to the site,
+    and only the exact username is accepted; two different matching passwords is an error, never a guess. Secrets wait up to 60 s in
+    case macOS asks for Touch ID.
+  - Index `~/.apw-next/index.json` (0600): site, title, username, and whether there is a one-time code. Filled by Import Logins from
+    an Apple Passwords CSV export, which it offers to delete. Apple's answers for the current site, or for a full address typed
+    with no match, add missing logins. Importing again replaces the list.
+  - This Site: the address in the front browser window, read with AppleScript (macOS asks once), plus whatever Apple matches to it.
+    Matching other apps by name was discussed; Ze'ev said leave it for now.
+  - Raycast caches the app icon by file name: rename the file when the picture changes.
 - Before publishing, asked by Ze'ev: people without Brave. Plan: also read Chrome and other Chromium browsers (expected to be the
   same format, not tested), with a setting to choose. Firefox needs its own reader. Safari would need Full Disk Access.
 

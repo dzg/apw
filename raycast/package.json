@@ -3,7 +3,7 @@
   "name": "search-passwords",
   "title": "Search Passwords",
   "description": "Find and paste Apple Passwords logins in one search.",
-  "icon": "keys.png",
+  "icon": "three-keys.png",
   "author": "zeev",
   "categories": ["Security"],
   "license": "GPL-3.0",
