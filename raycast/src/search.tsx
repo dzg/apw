@@ -15,7 +15,8 @@ const DOMAIN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
 const PAIR = { title: "Not paired with Apple Passwords", text: "Press Enter to pair with a PIN", icon: Icon.Key, color: Color.Orange };
 const NOTICE = {
   unpaired: PAIR,
-  pairing: { ...PAIR, title: "A PIN is waiting", text: "Press Enter to type it" },
+  // Apple does not say when its PIN popup is closed, so this never claims that a PIN is still on screen.
+  pairing: PAIR,
   busy: { title: "Apple Passwords is busy", text: "Usually back within 15 seconds", icon: Icon.Clock, color: Color.Yellow },
   starting: { title: "The password host is starting", text: "Usually ready within 15 seconds", icon: Icon.Clock, color: Color.Yellow },
   down: { title: "The password host is not running", text: "Press Enter to start it", icon: Icon.ExclamationMark, color: Color.Red },
@@ -190,7 +191,7 @@ export default function Command() {
 type NoticeProps = { status: Exclude<HostStatus, "ready">; problem?: string; onPair: () => void; onChange: () => void; fillAction: ActionPanel.Props["children"] };
 
 function Notice({ status, problem, onPair, onChange, fillAction }: NoticeProps) {
-  const failed = problem && status === "unpaired" ? { title: problem, text: "Press Enter to get a new PIN" } : undefined;
+  const failed = problem && (status === "unpaired" || status === "pairing") ? { title: problem, text: "Press Enter to get a new PIN" } : undefined;
   const { title, text, icon, color } = { ...(NOTICE[status] ?? NOTICE.error), ...failed };
   const start = async () => {
     try {

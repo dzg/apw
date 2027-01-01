@@ -1,15 +1,14 @@
 import { Action, ActionPanel, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
 import { useRef, useState } from "react";
-import { explain, hostState, requestPin, sendPin } from "./host";
+import { explain, requestPin, sendPin } from "./host";
 
 type Done = { onPaired: () => void; onFailed: (problem: string) => void };
 
 /** Has macOS show a PIN, with only a small toast meanwhile. True once a PIN is on screen. */
-async function showPin({ onPaired, onFailed }: Done, reuse: boolean): Promise<boolean> {
+async function showPin({ onPaired, onFailed }: Done): Promise<boolean> {
   const toast = await showToast({ style: Toast.Style.Animated, title: "Asking macOS for a PIN" });
   try {
-    // Raycast may have closed while a PIN was on screen. Asking again would replace it.
-    if (!(reuse && (await hostState()).status === "pairing") && (await requestPin()).already) {
+    if ((await requestPin()).already) {
       onPaired();
       return false;
     }
@@ -29,7 +28,7 @@ export function usePairing(done: Done): () => Promise<void> {
   return async () => {
     if (asking.current) return;
     asking.current = true;
-    if (await showPin(done, true)) push(<Pin {...done} />);
+    if (await showPin(done)) push(<Pin {...done} />);
     asking.current = false;
   };
 }
@@ -60,7 +59,7 @@ function Pin(done: Done) {
 
   async function newPin() {
     setPin("");
-    if (!(await showPin(done, false))) pop();
+    if (!(await showPin(done))) pop();
   }
 
   return (
