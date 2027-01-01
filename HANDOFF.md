@@ -2,6 +2,14 @@
 
 Newest first. This repo is a PUBLIC fork: nothing personal in here.
 
+## 2027-01-01: old apw daemon stopped
+
+- macOS asked to let "apw" administer the computer. That was the old daemon (`com.zeev.apw`), which ran the normal Chrome
+  headless. Likely trigger, not proven: Google's system-wide updater, which ran at 07:57 that morning.
+- At Ze'ev's word the job was booted out and disabled, so it does not start at login. Its plist, binary and data are kept.
+  Undo: `launchctl enable gui/$(id -u)/com.zeev.apw`, then `launchctl bootstrap` with the plist in `~/Library/LaunchAgents`.
+- The new host (`com.zeev.apw-next`) was not touched.
+
 ## 2026-12-31, evening: updater fix, and what Brave allows
 
 Google's updater (fixed)
